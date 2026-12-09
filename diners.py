@@ -1,4 +1,4 @@
-"""Pesca per a Minecraft (DiosesMC): tauler de diners + pesca automàtica.
+"""Minecraft Gadgets: pestanyes Pesca (tauler de diners + pesca automàtica) i Clicker (clicker.py).
 
 El botó «Activa la pesca» engega la pesca automàtica de pesca.py (en segon pla)
 i el mateix botó l'atura.
@@ -12,7 +12,7 @@ Fa servir els missatges del servidor:
   «El jugador <tu> ha pescado: ...»        -> un peix pescat
   «Has vendido 3 pez/peces por  $2.339,7.» -> una venda (/pesca sellall)
 
-Executa:  python diners.py      (o Pesca.exe)
+Executa:  python diners.py      (o MinecraftGadgets.exe)
 """
 import glob
 import os
@@ -24,6 +24,7 @@ import tkinter as tk
 import webbrowser
 
 import pesca
+from clicker import Pestanya
 
 # el servidor posa icones (caràcters privats) abans del text i abans del $
 PESCAT = re.compile(r"\[CHAT\].*?El jugador (\S+) ha pescado: (.+)")
@@ -119,15 +120,30 @@ class App:
         self.parar = threading.Event()
         self.msg_pesca = "Pesca automàtica aturada."
 
-        self.w = tk.Tk()
-        self.w.title("Pesca")
+        arrel = tk.Tk()
+        arrel.title("Minecraft Gadgets")
         # a l'exe, els fitxers afegits són a la carpeta temporal _MEIPASS
         icona = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "icona.ico")
         if os.path.exists(icona):
-            self.w.iconbitmap(icona)
-        self.w.attributes("-topmost", True)
-        self.w.configure(bg="#1e1e1e", padx=14, pady=10)
-        self.w.resizable(False, False)
+            arrel.iconbitmap(icona)
+        arrel.attributes("-topmost", True)
+        arrel.configure(bg="#1e1e1e", padx=14, pady=10)
+        arrel.resizable(False, False)
+        self.w = tk.Frame(arrel, bg="#1e1e1e")   # la pestanya Pesca
+        clicker = Pestanya(arrel)
+        pestanyes = tk.Frame(arrel, bg="#1e1e1e")
+        pestanyes.grid(row=0, column=0, sticky="w", pady=(0, 10))
+        botons_p = {}
+
+        def mostra(nom):
+            for n, (boto_p, marc) in botons_p.items():
+                boto_p.config(bg="#333" if n == nom else "#1e1e1e", fg="#e8e8e8" if n == nom else "#8b8b8b")
+                marc.grid(row=1, column=0, sticky="nsew") if n == nom else marc.grid_remove()
+        for nom, marc in (("Pesca", self.w), ("Clicker", clicker.f)):
+            botons_p[nom] = (tk.Button(pestanyes, text=nom, command=lambda n=nom: mostra(n), relief="flat",
+                                       activebackground="#444", font=("Segoe UI", 10, "bold"), width=9), marc)
+            botons_p[nom][0].pack(side="left", padx=(0, 4))
+        mostra("Pesca")
         estil = {"bg": "#1e1e1e", "fg": "#e8e8e8", "font": ("Segoe UI", 11)}
         gran = {"bg": "#1e1e1e", "fg": "#7ee787", "font": ("Segoe UI", 18, "bold")}
 

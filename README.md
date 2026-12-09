@@ -1,20 +1,28 @@
 **English** · [Català](README.ca.md) · [Español](README.es.md)
 
-<p align="center"><img src="docs/logo.png" width="128" alt="Pesca logo"></p>
+<p align="center"><img src="docs/logo.png" width="128" alt="Minecraft Gadgets logo"></p>
 
-<h1 align="center">Pesca</h1>
+<h1 align="center">Minecraft Gadgets</h1>
 
-<p align="center">AFK fishing helper and earnings dashboard for Minecraft Java on Windows.<br>It keeps fishing while the game window is covered by other windows.</p>
+<p align="center">Small tools for Minecraft Java on Windows: an AFK fishing helper with an earnings dashboard, and an autoclicker.<br>Both live in one window with two tabs.</p>
 
-<p align="center"><img src="docs/tauler.png" width="314" alt="Dashboard"></p>
+<p align="center"><img src="docs/tauler.png" width="314" alt="Fishing tab"> <img src="docs/clicker.png" width="360" alt="Clicker tab"></p>
 
-## Features
+## Fishing tab
 
 - **Background fishing.** Reads the game window with `PrintWindow` and casts and reels with window messages, so other windows can be on top.
 - **Full-submersion bite detection.** Finds the red bobber next to the crosshair and reels only once it has fully sunk, after a human-like reaction delay (about 250 ms).
 - **Anti-AFK, all at random intervals:** a small camera circle every 30–60 s, an A/D step every 5–10 min and `/pesca sellall` every 7–10 min. Mouse actions wait until the keyboard and mouse have been idle for 3 s, and the cursor returns to where it was.
 - **Earnings dashboard.** Follows the chat in `latest.log` and shows money per hour, per minute and per fish, total sold, fish caught and sold, and the last sale. Pause and reset buttons.
 - **One button** to start and stop automatic fishing.
+
+## Clicker tab
+
+- **Global activation key** (default `6`, configurable), watched in any window.
+- **Hold** mode (clicks while the key is held) or **toggle** mode (press to start and stop).
+- **Clicks per second** (1–100), **stop after N clicks** (0 = no limit), click counter, live clicks per second, **STOP** and **Help** buttons.
+- **What to click:** left, middle or right mouse button, or a keyboard key.
+- **Where to click:** *everywhere* (a real click at the cursor, any window) or *game only* (sent to the Minecraft window in the background, without touching the mouse).
 
 ## Requirements
 
@@ -25,9 +33,9 @@
 
 ## Usage
 
-Run `Pesca.exe` (from Releases) or `python diners.py`, stand in front of the water holding a fishing rod and press **▶ Activa la pesca**.
+Run `MinecraftGadgets.exe` (from Releases) or `python diners.py`. Fishing: stand in front of the water holding a fishing rod and press **▶ Activa la pesca**. Clicker: open the **Clicker** tab, choose the options and press the activation key.
 
-`python pesca.py prova` makes a single test cast and reports whether the bobber was found.
+`python pesca.py prova` makes a single test cast and reports whether the bobber was found. `python clicker.py prova` checks the click counter, limit and speed.
 
 ## Build
 
@@ -41,14 +49,15 @@ Run `Pesca.exe` (from Releases) or `python diners.py`, stand in front of the wat
 
 | File | Purpose |
 |---|---|
-| `diners.py` | Dashboard window, chat parser and the start/stop button |
+| `diners.py` | Main window with the tabs, dashboard, chat parser and the start/stop button |
+| `clicker.py` | Clicker tab and its click loop |
 | `pesca.py` | Capture, bobber detection, reeling and anti-AFK actions |
 | `logo.py` | Draws the icon |
 | `build.ps1` | Builds the single-file executable |
 
 ## Disclaimer
 
-Automated fishing may be against the rules of some servers. Check them before using it.
+Automated fishing and autoclickers may be against the rules of some servers. Check them before using them.
 
 ---
 

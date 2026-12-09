@@ -1,4 +1,4 @@
-Pesca.exe
+*.exe
 build/
 dist/
 *.spec

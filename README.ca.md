@@ -1,20 +1,28 @@
 [English](README.md) · **Català** · [Español](README.es.md)
 
-<p align="center"><img src="docs/logo.png" width="128" alt="Logo de Pesca"></p>
+<p align="center"><img src="docs/logo.png" width="128" alt="Logo de Minecraft Gadgets"></p>
 
-<h1 align="center">Pesca</h1>
+<h1 align="center">Minecraft Gadgets</h1>
 
-<p align="center">Ajudant de pesca AFK i tauler de guanys per a Minecraft Java a Windows.<br>Continua pescant encara que la finestra del joc quedi tapada per altres finestres.</p>
+<p align="center">Eines petites per a Minecraft Java a Windows: un ajudant de pesca AFK amb tauler de guanys i un autoclicker.<br>Tot en una sola finestra amb dues pestanyes.</p>
 
-<p align="center"><img src="docs/tauler.png" width="314" alt="Tauler"></p>
+<p align="center"><img src="docs/tauler.png" width="314" alt="Pestanya Pesca"> <img src="docs/clicker.png" width="360" alt="Pestanya Clicker"></p>
 
-## Funcions
+## Pestanya Pesca
 
 - **Pesca en segon pla.** Llegeix la finestra del joc amb `PrintWindow` i llança i recull amb missatges de finestra, així que pot tenir altres finestres al damunt.
 - **Picada amb el suro enfonsat del tot.** Troba el suro vermell al costat de la creu i recull només quan s'ha enfonsat del tot, amb un retard de reacció humà (uns 250 ms).
 - **Anti-AFK, tot a intervals aleatoris:** un petit cercle de càmera cada 30-60 s, un pas amb A/D cada 5-10 min i `/pesca sellall` cada 7-10 min. Les accions amb el ratolí esperen 3 s sense que es toqui el ratolí ni el teclat, i el cursor torna on era.
 - **Tauler de guanys.** Segueix el xat a `latest.log` i mostra diners per hora, per minut i per peix, total venut, peixos pescats i venuts i l'última venda. Botons de pausa i reinici.
 - **Un sol botó** per activar i aturar la pesca automàtica.
+
+## Pestanya Clicker
+
+- **Tecla d'activació global** (per defecte `6`, configurable), vigilada a qualsevol finestra.
+- Mode **mantenir** (clica mentre la tecla està premuda) o **commutar** (prem per engegar i aturar).
+- **Clics per segon** (1-100), **aturar després de N clics** (0 = sense límit), comptador de clics, clics per segon en directe i botons **STOP** i **Ajuda**.
+- **Què clica:** botó esquerre, del mig o dret del ratolí, o una tecla del teclat.
+- **On clica:** *a tot arreu* (un clic de veritat on hi ha el cursor, a qualsevol finestra) o *només al joc* (enviat a la finestra de Minecraft en segon pla, sense tocar el ratolí).
 
 ## Requisits
 
@@ -25,9 +33,9 @@
 
 ## Ús
 
-Obre `Pesca.exe` (de Releases) o `python diners.py`, posa't davant de l'aigua amb una canya a la mà i prem **▶ Activa la pesca**.
+Obre `MinecraftGadgets.exe` (de Releases) o `python diners.py`. Pesca: posa't davant de l'aigua amb una canya a la mà i prem **▶ Activa la pesca**. Clicker: obre la pestanya **Clicker**, tria les opcions i prem la tecla d'activació.
 
-`python pesca.py prova` fa un sol llançament de prova i diu si ha trobat el suro.
+`python pesca.py prova` fa un sol llançament de prova i diu si ha trobat el suro. `python clicker.py prova` comprova el comptador, el límit i la velocitat dels clics.
 
 ## Compilar
 
@@ -39,7 +47,7 @@ Obre `Pesca.exe` (de Releases) o `python diners.py`, posa't davant de l'aigua am
 
 ## Avís
 
-La pesca automàtica pot anar contra les normes d'alguns servidors. Comprova-les abans de fer-la servir.
+La pesca automàtica i els autoclickers poden anar contra les normes d'alguns servidors. Comprova-les abans de fer-los servir.
 
 ---
 
