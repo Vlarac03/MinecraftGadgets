@@ -93,7 +93,8 @@ class Clicker:
         return len(self.recents)
 
     def clic(self, durada):
-        if self.on == "joc":
+        # amb el joc al davant, el joc (SDL) no fa cas dels missatges de clic: cal un clic de veritat
+        if self.on == "joc" and user32.GetForegroundWindow() != self.hwnd:
             if self.boto == "tecla":
                 scan = user32.MapVirtualKeyW(self.vk_clic, 0)
                 user32.SendMessageW(self.hwnd, 0x0100, self.vk_clic, 1 | scan << 16)  # WM_KEYDOWN
@@ -150,7 +151,8 @@ class Clicker:
             ara = time.perf_counter()
             if self.clicant and ara >= proper:
                 interval = 1 / self.cps
-                self.clic(min(0.01, interval / 3))
+                # el joc mira algunes tecles i el botó dret un cop per tic (50 ms): un clic de 10 ms se li escapa
+                self.clic(min(0.06, interval / 2))
                 self.clics += 1
                 self.recents.append(ara)
                 proper = max(proper + interval, ara)  # si va tard, no fa ràfegues per recuperar
@@ -208,7 +210,7 @@ class Pestanya:
         tk.Frame(f, bg="#333", height=1).grid(row=3, column=0, columnspan=2, sticky="ew", pady=8)
 
         self.b_vk = self.fila(4, "Tecla d'activació",
-                              lambda pare: tk.Button(pare, command=lambda: self.canvia("vk"), width=9, **BOTO))
+                              lambda pare: tk.Button(pare, command=lambda: self.canvia("vk"), padx=10, **BOTO))
         self.fila(5, "Mode", lambda pare: Opcions(pare, (("mantenir", "Mantenir"), ("commutar", "Toggle")),
                                                     c.mode, lambda v: setattr(c, "mode", v)))
         self.cps = self.fila(6, "Clics per segon", lambda pare: tk.Entry(pare, **CAMP))
@@ -222,7 +224,7 @@ class Pestanya:
             pare, (("esquerre", "Esquerre"), ("mig", "Mig"), ("dret", "Dret"), ("tecla", "Tecla")),
             c.boto, lambda v: setattr(c, "boto", v)))
         self.l_vk_clic = tk.Label(f, text="Tecla que prem", anchor="w", **TEXT)
-        self.b_vk_clic = tk.Button(f, command=lambda: self.canvia("vk_clic"), width=9, **BOTO)
+        self.b_vk_clic = tk.Button(f, command=lambda: self.canvia("vk_clic"), padx=10, **BOTO)
         self.fila(10, "On clica", lambda pare: Opcions(pare, (("tot", "A tot arreu"), ("joc", "Només al joc")),
                                                          c.on, lambda v: setattr(c, "on", v)))
 
