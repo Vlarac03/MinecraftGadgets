@@ -23,7 +23,7 @@
 - **Clicks per second** (1–100), **stop after N clicks** (0 = no limit), click counter, live clicks per second, **STOP** and **Help** buttons.
 - **What to click:** left, middle or right mouse button, or a keyboard key.
 - **Where to click:** *everywhere* (a real click at the cursor, any window) or *game only* (sent to the Minecraft window in the background, without touching the mouse).
-- **Stop when the tool is about to break:** optionally watches the durability bar of a hotbar slot (set the slot and the game's GUI scale) and stops the Clicker when the bar turns red (about 15 % left or less).
+- **Stop when the tool is about to break:** optionally watches the durability bar of a hotbar slot (set the slot and the game's GUI scale) and stops the Clicker when the bar turns red (about 10 % left or less).
 
 ## Requirements
 

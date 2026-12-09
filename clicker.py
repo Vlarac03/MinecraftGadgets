@@ -33,7 +33,7 @@ AJUDA = """Com funciona el Clicker
 • On clica: «a tot arreu» és un clic de veritat on hi ha el cursor, a qualsevol finestra. «Només al joc» clica dins de Minecraft encara que tinguis una altra finestra al davant, sense tocar el ratolí (cal F3 + P al joc i que la finestra no estigui minimitzada).
 • Què clica: botó esquerre, del mig o dret del ratolí, o una tecla del teclat.
 • Per canviar una tecla, prem el seu botó i després la tecla o el botó del ratolí nou (Esc cancel·la).
-• «Parar si l'eina es trenca»: mira la barra de durabilitat de l'eina a la barra d'objectes del joc i para el clicker quan és vermella (queda ~15 % o menys). Indica la casella (1-9) on tens l'eina i l'«Escala de la interfície» del joc (Opcions > Vídeo). Cal que la finestra del joc no estigui minimitzada i que no hi hagi cap menú obert.
+• «Parar si l'eina es trenca»: mira la barra de durabilitat de l'eina a la barra d'objectes del joc i para el clicker quan és ben vermella (queda ~10 % o menys, la barra ja és d'1-2 píxels). Indica la casella (1-9) on tens l'eina i l'«Escala de la interfície» del joc (Opcions > Vídeo). Cal que la finestra del joc no estigui minimitzada i que no hi hagi cap menú obert.
 • STOP l'atura de seguida.
 
 Alguns servidors no permeten els autoclickers: comprova'n les normes."""
@@ -63,12 +63,12 @@ def eina_trencant(img, casella, escala):
 
     Geometria de la GUI de Minecraft (escala = «Escala de la interfície»): la barra té 13x2 píxels
     de GUI, sota l'objecte; el color va del verd (nou) al vermell (a punt de trencar-se).
-    Mira el primer píxel de la barra: vermell vol dir que queda ~15 % o menys.
+    Mira el primer píxel de la barra: vermell (tirant a roig, no taronja) vol dir que queda ~10 % o menys.
     """
     w, h = img.size
     x = w // 2 + (-91 + 3 + 20 * (casella - 1) + 2) * escala + escala // 2
     r, g, b = img.getpixel((x, h - 6 * escala + escala // 2))
-    return r >= 40 and g < 0.3 * r and b < 0.3 * r   # sense barra o verda/groga: no
+    return r >= 40 and g < 0.2 * r and b < 0.3 * r   # sense barra o verda/groga: no
 
 
 RATOLI = {0x01: "Clic esq.", 0x02: "Clic dret", 0x04: "Clic mig", 0x05: "Ratolí 4", 0x06: "Ratolí 5"}
