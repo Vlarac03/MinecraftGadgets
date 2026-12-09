@@ -13,6 +13,7 @@
 - **Pesca en segon pla.** Llegeix la finestra del joc amb `PrintWindow` i llança i recull amb missatges de finestra, així que pot tenir altres finestres al damunt.
 - **Picada amb el suro enfonsat del tot.** Troba el suro vermell al costat de la creu i recull només quan s'ha enfonsat del tot, amb un retard de reacció humà (uns 250 ms).
 - **Anti-AFK, tot a intervals aleatoris:** un petit cercle de càmera cada 30-60 s, un pas amb A/D cada 5-10 min i `/pesca sellall` cada 7-10 min. Amb el botó **⚙** es pot activar o desactivar cada acció, canviar-ne el rang de temps i treure l'espera de 3 s; els ajustos es recorden. Les accions amb el ratolí esperen 3 s sense que es toqui el ratolí ni el teclat, i el cursor torna on era.
+- **Conservar la canya:** amb *parar abans que la canya es trenqui* marcat, abans de cada llançament es mira la barra de durabilitat de la canya que tens a la mà, i la pesca s'atura quan és vermella o si no es pot veure (diu què cal arreglar).
 - **Tauler de guanys.** Segueix el xat a `latest.log` i mostra diners per hora, per minut i per peix, total venut, peixos pescats i venuts i l'última venda. Botons de pausa i reinici.
 - **Un sol botó** per activar i aturar la pesca automàtica.
 
@@ -25,7 +26,7 @@
 - **On clica:** *a tot arreu* (un clic de veritat on hi ha el cursor, a qualsevol finestra) o *només al joc* (enviat a la finestra de Minecraft en segon pla, sense tocar el ratolí).
 - **Com clica:** clics repetits, o *mantingut* (deixa el botó o la tecla premuts tota l'estona, per minar, i els deixa anar en aturar).
 - **Moure la càmera (anti-AFK):** opcionalment fa un petit cercle de càmera cada 30-60 s (el mateix rang que la pestanya de pesca), només amb la finestra del joc al davant.
-- **Parar quan l'eina és a punt de trencar-se:** opcionalment vigila la barra de durabilitat de l'eina que tens a la mà (o d'una casella fixa; cal indicar l'escala de la interfície del joc) i atura el Clicker quan la barra és vermella (queda un 10 % o menys).
+- **Parar quan l'eina és a punt de trencar-se:** opcionalment vigila la barra de durabilitat de l'eina que tens a la mà (o d'una casella fixa; cal indicar l'escala de la interfície del joc) i atura el Clicker quan la barra és vermella (queda un 10 % o menys). També s'atura, i diu què cal arreglar, si no pot veure l'eina (joc minimitzat, un menú obert, HUD amagada o escala mal posada).
 - Totes les opcions del Clicker es recorden entre sessions.
 
 ## Actualitzacions

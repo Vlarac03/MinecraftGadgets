@@ -19,7 +19,7 @@ import webbrowser
 from tkinter import messagebox
 
 import pesca
-from pesca import user32
+from pesca import barra_objectes, casella_triada, eina_trencant, user32  # noqa: F401
 
 # què clicar -> (baixa, puja) de mouse_event; "tecla" fa servir keybd_event
 BOTONS = {"esquerre": (0x0002, 0x0004), "mig": (0x0020, 0x0040), "dret": (0x0008, 0x0010)}
@@ -37,7 +37,7 @@ AJUDA = """Com funciona el Clicker
 • Per canviar una tecla, prem el seu botó i després la tecla o el botó del ratolí nou (Esc cancel·la).
 • «Com clica»: «Clics» fa clics repetits; «Mantingut (minar)» deixa el botó (o la tecla) premut tota l'estona, com per minar, i el deixa anar en aturar. Combinat amb «Parar si l'eina es trenca», deixa de minar abans que el pic es trenqui.
 • «Moure la càmera»: cada 30-60 s fa un cercle petit amb la càmera i la deixa on era, perquè el servidor no et vegi AFK (el rang és el de «Cercle de càmera» als ajustos de Pesca). Només ho fa amb el joc al davant, i durant ~1 s va amb el ratolí.
-• «Parar si l'eina es trenca»: mira la barra de durabilitat de l'eina a la barra d'objectes del joc i para el clicker quan és ben vermella (queda ~10 % o menys, la barra ja és d'1-2 píxels). La casella és «auto» (la que tens a la mà, per defecte) o un número 1-9 si vols vigilar-ne una de fixa; també cal l'«Escala de la interfície» del joc (Opcions > Vídeo). Cal que la finestra del joc no estigui minimitzada i que no hi hagi cap menú obert.
+• «Parar si l'eina es trenca»: mira la barra de durabilitat de l'eina a la barra d'objectes del joc i para el clicker quan és ben vermella (queda ~10 % o menys, la barra ja és d'1-2 píxels). La casella és «auto» (la que tens a la mà, per defecte) o un número 1-9 si vols vigilar-ne una de fixa; també cal l'«Escala de la interfície» del joc (Opcions > Vídeo). Si no pot veure l'eina (joc minimitzat, menú obert, HUD amagada o escala mal posada), també para i diu què fer: mai pica sense protecció.
 • STOP l'atura de seguida.
 
 Alguns servidors no permeten els autoclickers: comprova'n les normes."""
@@ -60,38 +60,6 @@ def escriu_config(dades):
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
     with open(CONFIG, "w", encoding="utf-8") as f:
         json.dump(dades, f)
-
-
-def casella_triada(img, escala):
-    """Casella (1-9) que el joc té seleccionada a la barra d'objectes, o 0 si no la troba.
-
-    El marc de selecció és blanc pur (255) just a l'esquerra de la casella; la vora de les altres
-    caselles és grisa (~230).
-    """
-    w, h = img.size
-    y = h - 11 * escala
-    for i in range(9):
-        x = w // 2 + (-91 + 20 * i) * escala - escala
-        if min(img.getpixel((x, y))) >= 245:
-            return i + 1
-    return 0
-
-
-def eina_trencant(img, casella, escala):
-    """Cert si la barra de durabilitat de la casella de la barra d'objectes (1-9) és vermella.
-    Casella 0 = la que el joc té a la mà (casella_triada).
-
-    Geometria de la GUI de Minecraft (escala = «Escala de la interfície»): la barra té 13x2 píxels
-    de GUI, sota l'objecte; el color va del verd (nou) al vermell (a punt de trencar-se).
-    Mira el primer píxel de la barra: vermell (tirant a roig, no taronja) vol dir que queda ~10 % o menys.
-    """
-    casella = casella or casella_triada(img, escala)
-    if not casella:
-        return False
-    w, h = img.size
-    x = w // 2 + (-91 + 3 + 20 * (casella - 1) + 2) * escala + escala // 2
-    r, g, b = img.getpixel((x, h - 6 * escala + escala // 2))
-    return r >= 40 and g < 0.2 * r and b < 0.3 * r   # sense barra o verda/groga: no
 
 
 RATOLI = {0x01: "Clic esq.", 0x02: "Clic dret", 0x04: "Clic mig", 0x05: "Ratolí 4", 0x06: "Ratolí 5"}
@@ -123,7 +91,11 @@ class Clicker:
         self.mantingut = False     # en lloc de clicar, manté el botó o la tecla premuts (minar)
         self.camera = False        # cada 30-60 s fa un cercle petit amb la càmera (anti-AFK)
         self.prox_camera = 0.0
+        self.cec = 0               # mirades seguides sense poder veure l'eina
+        self.vista = 0             # casella vigilada a l'última mirada
+        self.motiu = ""            # per què no es veu l'eina, i què fer
         self.premut = None         # la via amb què està premut ara ("msg" o "real")
+        self.reprem = 0.0          # quan toca repetir la pulsació mantinguda
         self.durab = False         # parar si la barra de durabilitat de l'eina és vermella
         self.fixa = 0              # casella de la barra d'objectes on és l'eina (1-9); 0 = la que tens a la mà
         self.escala = 2            # «Escala de la interfície» del joc
@@ -182,6 +154,8 @@ class Clicker:
                 self.error = str(e)
                 return
         self.clics = 0
+        self.cec = 0
+        self.vista = 0
         self.recents.clear()
         self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
         self.clicant = True
@@ -189,18 +163,32 @@ class Clicker:
     def atura(self):
         self.clicant = False
 
-    def eina_vermella(self):
-        """Mira la durabilitat a la finestra del joc (si no la troba o és minimitzada, no diu res)."""
+    def mira_eina(self):
+        """Durabilitat de l'eina del joc (pesca.mira_eina); desa la casella vigilada i el motiu."""
         try:
             hwnd, _ = pesca.finestra_minecraft()
         except SystemExit:
-            return False
-        if user32.IsIconic(hwnd):
-            return False
+            self.motiu = "No trobo el joc: obre el Minecraft."
+            return None
+        estat, casella, self.motiu = pesca.mira_eina(hwnd, self.fixa, self.escala)
+        self.vista = casella or self.vista
+        return estat
+
+    def mante(self, ara):
+        """Prem i torna a prémer el que s'està mantenint. El joc oblida el botó premut quan canvies
+        de finestra o s'obre un menú; repetir la pulsació el recupera i, si ja el tenia, no fa res."""
         try:
-            return eina_trencant(pesca.capturar(hwnd), self.fixa, self.escala)
-        except (OSError, IndexError):
-            return False
+            hwnd, _ = pesca.finestra_minecraft()
+        except SystemExit:
+            hwnd = None
+        davant = user32.GetForegroundWindow() == hwnd
+        via = "msg" if self.on == "joc" and not davant else "real"
+        if self.premut and self.premut != via:
+            self.deixa()          # ha canviat la manera de prémer: puja per la d'abans
+        # un clic real repetit només amb el joc al davant: en una altra finestra hi faria clics
+        if not self.premut or ara >= self.reprem and (via == "msg" or davant):
+            self.premut = self.prem(True, via)
+            self.reprem = ara + 0.5
 
     def mou_camera(self):
         """Cercle petit amb la càmera (el de Pesca), només si el joc és al davant: en segon pla no fa cas."""
@@ -286,17 +274,23 @@ class Clicker:
                 abans = prem
                 proper = time.perf_counter()
             ara = time.perf_counter()
-            if self.clicant and self.durab and ara - mirat >= 1:
+            if self.clicant and self.durab and ara - mirat >= 0.5:
                 mirat = ara
-                if self.eina_vermella():
+                vermella = self.mira_eina()
+                self.cec = self.cec + 1 if vermella is None else 0
+                if vermella:
                     self.atura()
                     self.error = "Aturat: l'eina és a punt de trencar-se (la barra de durabilitat és vermella)."
+                # sense haver-la vist mai no comença; si la perd, espera 5 s (un menú que s'obre i es tanca)
+                elif vermella is None and (self.cec >= 10 or not self.vista):
+                    self.atura()
+                    self.error = "Aturat per no trencar l'eina: no la veig. " + self.motiu
             if self.clicant and self.camera and time.time() >= self.prox_camera:
                 self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
                 self.mou_camera()
             if self.clicant and self.mantingut:
-                if not self.premut:
-                    self.premut = self.prem(True)
+                if not self.premut or ara >= self.reprem:
+                    self.mante(ara)
             elif self.clicant and ara >= proper:
                 interval = 1 / self.cps
                 # el joc mira algunes tecles i el botó dret un cop per tic (50 ms): un clic de 10 ms se li escapa
@@ -460,13 +454,14 @@ class Pestanya:
     def pinta(self):
         c = self.c
         if c.clicant:
-            self.estat.config(text="● Clicant", fg="#7ee787")
+            self.estat.config(text="● Premut (minant)" if c.mantingut else "● Clicant", fg="#7ee787")
             self.stop.config(state="normal", bg="#b62324", activebackground="#da3633")
         else:
             self.estat.config(text="○ Aturat", fg="#8b8b8b")
             self.stop.config(state="disabled", bg="#333")
-        self.clics.config(text=f"{c.clics}" + (f" / {c.limit}" if c.limit else ""))
-        self.ara.config(text=str(c.per_segon()))
+        # en mantingut no es fan clics: un 0 semblaria que no fa res
+        self.clics.config(text="—" if c.mantingut else f"{c.clics}" + (f" / {c.limit}" if c.limit else ""))
+        self.ara.config(text="—" if c.mantingut else str(c.per_segon()))
         self.b_vk.config(text="prem…" if self.canviant == "vk" else nom_tecla(c.vk))
         self.b_vk_clic.config(text="prem…" if self.canviant == "vk_clic" else nom_tecla(c.vk_clic))
         if c.durab:
@@ -499,6 +494,8 @@ class Pestanya:
                                   + (" dins del joc." if c.on == "joc" else " on hi ha el cursor."))
         else:
             self.avis.config(text=f"Prem {nom_tecla(c.vk)} per engegar o aturar.")
+        if c.clicant and c.durab and c.vista:   # perquè es vegi que la protecció funciona
+            self.avis.config(text=f"Vigilant l'eina de la casella {c.vista}. " + self.avis.cget("text"))
         self.f.after(100, self.pinta)
 
 def prova():

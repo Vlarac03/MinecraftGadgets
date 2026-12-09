@@ -13,6 +13,7 @@
 - **Pesca en segundo plano.** Lee la ventana del juego con `PrintWindow` y lanza y recoge con mensajes de ventana, así que puede tener otras ventanas encima.
 - **Picada con el corcho hundido del todo.** Encuentra el corcho rojo junto a la cruz y recoge solo cuando se ha hundido del todo, con un retraso de reacción humano (unos 250 ms).
 - **Anti-AFK, todo a intervalos aleatorios:** un pequeño círculo de cámara cada 30-60 s, un paso con A/D cada 5-10 min y `/pesca sellall` cada 7-10 min. Con el botón **⚙** se puede activar o desactivar cada acción, cambiar su rango de tiempo y quitar la espera de 3 s; los ajustes se recuerdan. Las acciones con el ratón esperan 3 s sin que se toque el ratón ni el teclado, y el cursor vuelve a donde estaba.
+- **Conservar la caña:** con *parar antes de que se rompa la caña* marcado, antes de cada lanzamiento se mira la barra de durabilidad de la caña que tienes en la mano, y la pesca se detiene cuando está roja o si no se puede ver (dice qué arreglar).
 - **Panel de ganancias.** Sigue el chat en `latest.log` y muestra dinero por hora, por minuto y por pez, total vendido, peces pescados y vendidos y la última venta. Botones de pausa y reinicio.
 - **Un solo botón** para activar y detener la pesca automática.
 
@@ -25,7 +26,7 @@
 - **Dónde clica:** *en todas partes* (un clic real donde está el cursor, en cualquier ventana) o *solo en el juego* (enviado a la ventana de Minecraft en segundo plano, sin tocar el ratón).
 - **Cómo clica:** clics repetidos, o *mantenido* (deja el botón o la tecla pulsados todo el rato, para minar, y los suelta al detenerse).
 - **Mover la cámara (anti-AFK):** opcionalmente hace un pequeño círculo de cámara cada 30-60 s (el mismo rango que la pestaña de pesca), solo con la ventana del juego delante.
-- **Parar cuando la herramienta está a punto de romperse:** opcionalmente vigila la barra de durabilidad de la herramienta que tienes en la mano (o de una casilla fija; hay que indicar la escala de la interfaz del juego) y detiene el Clicker cuando la barra está roja (queda un 10 % o menos).
+- **Parar cuando la herramienta está a punto de romperse:** opcionalmente vigila la barra de durabilidad de la herramienta que tienes en la mano (o de una casilla fija; hay que indicar la escala de la interfaz del juego) y detiene el Clicker cuando la barra está roja (queda un 10 % o menos). También se detiene, y dice qué arreglar, si no puede ver la herramienta (juego minimizado, un menú abierto, HUD oculta o escala mal puesta).
 - Todas las opciones del Clicker se recuerdan entre sesiones.
 
 ## Actualizaciones

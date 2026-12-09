@@ -13,6 +13,7 @@
 - **Background fishing.** Reads the game window with `PrintWindow` and casts and reels with window messages, so other windows can be on top.
 - **Full-submersion bite detection.** Finds the red bobber next to the crosshair and reels only once it has fully sunk, after a human-like reaction delay (about 250 ms).
 - **Anti-AFK, all at random intervals:** a small camera circle every 30–60 s, an A/D step every 5–10 min and `/pesca sellall` every 7–10 min. With the **⚙** button each action can be switched on or off, its time range changed, and the 3 s idle wait disabled; the settings are remembered, and so are the Clicker's (key, mode, target, speed, limit). Mouse actions wait until the keyboard and mouse have been idle for 3 s, and the cursor returns to where it was.
+- **Save the rod:** with *stop before the rod breaks* ticked, the durability bar of the rod in hand is checked before every cast and fishing stops when it turns red, or if the bar cannot be seen (it says what to fix).
 - **Earnings dashboard.** Follows the chat in `latest.log` and shows money per hour, per minute and per fish, total sold, fish caught and sold, and the last sale. Pause and reset buttons.
 - **One button** to start and stop automatic fishing.
 
@@ -25,7 +26,7 @@
 - **Where to click:** *everywhere* (a real click at the cursor, any window) or *game only* (sent to the Minecraft window in the background, without touching the mouse).
 - **How to click:** repeated clicks, or *held* (keeps the button or key pressed the whole time, for mining, and releases it when stopped).
 - **Move the camera (anti-AFK):** optionally makes a small camera circle every 30–60 s (same range as the fishing tab), only while the game window is in front.
-- **Stop when the tool is about to break:** optionally watches the durability bar of the tool in your hand (or of a fixed hotbar slot; set the game's GUI scale) and stops the Clicker when the bar turns red (about 10 % left or less).
+- **Stop when the tool is about to break:** optionally watches the durability bar of the tool in your hand (or of a fixed hotbar slot; set the game's GUI scale) and stops the Clicker when the bar turns red (about 10 % left or less). It also stops, and says what to fix, if it cannot see the tool (game minimised, a menu open, HUD hidden or wrong GUI scale).
 - All Clicker options are remembered between sessions.
 
 ## Updates

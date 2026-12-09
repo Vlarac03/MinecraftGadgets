@@ -53,13 +53,15 @@ def carrega_config():
                 setattr(pesca, nom, (a, b))
         pesca.ACTIU.update({k: bool(v) for k, v in desat.get("ACTIU", {}).items() if k in pesca.ACTIU})
         pesca.INACTIU = ESPERA if desat.get("ESPERA", True) else 0
+        pesca.PROTEGIR = bool(desat.get("PROTEGIR", False))
     except (OSError, ValueError, KeyError, TypeError):
         pass                       # sense fitxer o fitxer espatllat: valors per defecte
 
 
 def desa_config():
     escriu_config({**llegeix_config(), **{nom: list(getattr(pesca, nom)) for nom, *_ in RANGS},
-                   "ACTIU": pesca.ACTIU, "ESPERA": pesca.INACTIU > 0})
+                   "ACTIU": pesca.ACTIU, "ESPERA": pesca.INACTIU > 0,
+                   "PROTEGIR": pesca.PROTEGIR})
 
 
 def diners(text):
@@ -163,6 +165,7 @@ class App:
         arrel.resizable(False, False)
         self.w = tk.Frame(arrel, bg="#1e1e1e")   # la pestanya Pesca
         clicker = Pestanya(arrel)
+        self.clicker = clicker.c         # l'«escala GUI» és la mateixa per a la canya
         self.ajustos = self.fer_ajustos(arrel)
         self.ajustos.grid(row=1, column=0, sticky="nsew")   # a la casella de Pesca, a sota
         pestanyes = tk.Frame(arrel, bg="#1e1e1e")
@@ -200,9 +203,20 @@ class App:
         self.estat.grid(row=7, column=0, columnspan=2, sticky="w", pady=(8, 0))
         self.boto_pesca = tk.Button(self.w, command=self.pesca, relief="flat", fg="#ffffff",
                                     font=("Segoe UI", 11, "bold"), pady=4)
-        self.boto_pesca.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(10, 0))
-        self.estat_pesca = tk.Label(self.w, anchor="w", bg="#1e1e1e", fg="#8b8b8b", font=("Segoe UI", 8))
-        self.estat_pesca.grid(row=10, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        protegir = tk.BooleanVar(value=pesca.PROTEGIR)
+
+        def canvia_protegir():
+            pesca.PROTEGIR = protegir.get()   # el fil de la pesca ho mira abans de cada llançament
+            desa_config()
+        tk.Checkbutton(self.w, text="🛡 Parar abans que la canya es trenqui", variable=protegir,
+                       command=canvia_protegir, bg="#1e1e1e", fg="#e8e8e8", selectcolor="#333",
+                       activebackground="#1e1e1e", activeforeground="#e8e8e8", font=("Segoe UI", 10),
+                       cursor="hand2", bd=0, highlightthickness=0).grid(row=9, column=0, columnspan=2,
+                                                                        sticky="w", pady=(8, 0))
+        self.boto_pesca.grid(row=10, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.estat_pesca = tk.Label(self.w, anchor="w", justify="left", wraplength=330, bg="#1e1e1e",
+                                    fg="#8b8b8b", font=("Segoe UI", 8))
+        self.estat_pesca.grid(row=11, column=0, columnspan=2, sticky="w", pady=(4, 0))
         botons = tk.Frame(self.w, bg="#1e1e1e")
         botons.grid(row=8, column=0, sticky="w", pady=(6, 0))
         boto = {"relief": "flat", "bg": "#333", "fg": "#e8e8e8", "activebackground": "#444", "width": 9}
@@ -355,6 +369,7 @@ class App:
             self.parar.set()             # el fil recull la canya i s'acaba sol
         else:
             self.parar = threading.Event()
+            pesca.ESCALA = self.clicker.escala
             self.fil = threading.Thread(target=self.fil_pesca, daemon=True)
             self.fil.start()
         self.pinta()

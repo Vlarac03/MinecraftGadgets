@@ -49,6 +49,8 @@ VENDA = (420, 600)   # s entre cada /pesca sellall
 ORDRE = "/pesca sellall"
 INACTIU = 3          # s sense tocar ratolí ni teclat abans de prendre'ls (0: no espera)
 ACTIU = {"CAMERA": True, "PAS": True, "VENDA": True}  # quines accions anti-AFK es fan
+PROTEGIR = False      # parar abans que la canya es trenqui (barra de durabilitat vermella)
+ESCALA = 2            # «Escala de la interfície» del joc
 
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
@@ -270,6 +272,78 @@ def prova(hwnd):
     clic(hwnd)  # recull
 
 
+def barra_objectes(img, escala):
+    """(esquerra, dalt) en píxels de la barra d'objectes, amb els mateixos arrodoniments que el joc:
+    la GUI fa ceil(mida/escala) punts i va centrada amb divisió entera."""
+    w, h = img.size
+    return (-(-w // escala) // 2 - 91) * escala, (-(-h // escala) - 22) * escala
+
+
+def casella_triada(img, escala):
+    """Casella (1-9) que el joc té seleccionada a la barra d'objectes, o 0 si no la troba
+    (per exemple, amb un menú obert). El marc de selecció és clar per l'esquerra, la dreta i dalt."""
+    x0, y0 = barra_objectes(img, escala)
+    mig = escala // 2
+    for i in range(9):
+        x = x0 + 20 * escala * i
+        punts = ((x + mig, y0 + 11 * escala), (x + 19 * escala + mig, y0 + 11 * escala),
+                 (x + 11 * escala, y0 + mig))
+        if all(min(img.getpixel(p)) >= 180 for p in punts):
+            return i + 1
+    return 0
+
+
+def eina_trencant(img, casella, escala):
+    """Cert si la barra de durabilitat de la casella de la barra d'objectes (1-9) és vermella.
+    Casella 0 = la que el joc té a la mà (casella_triada); None si no se sap quina és.
+
+    La barra té 13x2 punts de GUI, sota l'objecte, i el color va del verd (nou) al vermell (a punt de
+    trencar-se). Mira el primer píxel: vermell (tirant a roig, no taronja) vol dir ~10 % o menys.
+    """
+    casella = casella or casella_triada(img, escala)
+    if not casella:
+        return None
+    x0, y0 = barra_objectes(img, escala)
+    x = x0 + (3 + 20 * (casella - 1) + 2) * escala + escala // 2
+    r, g, b = img.getpixel((x, y0 + 16 * escala + escala // 2))
+    return r >= 40 and g < 0.2 * r and b < 0.3 * r   # sense barra o verda/groga/taronja: no
+
+
+def mira_eina(hwnd, fixa, escala):
+    """(estat, casella, motiu) de l'eina a la finestra del joc. estat: True si la barra és vermella,
+    False si va bé i None si no es pot veure (llavors motiu diu què ha de fer l'usuari)."""
+    try:
+        if user32.IsIconic(hwnd):
+            return None, 0, ("El joc està minimitzat: restaura'l. Pot estar tapat per altres finestres o "
+                             "a l'altra pantalla, però no minimitzat.")
+        img = capturar(hwnd)
+        # sense marc de selecció no es veu la barra d'objectes, encara que la casella sigui fixa
+        casella = casella_triada(img, escala)
+        if not casella:
+            return None, 0, ("Fes això:\n1. Tanca menús, inventari i xat.\n"
+                             "2. La barra d'objectes s'ha de veure (F1 l'amaga).\n"
+                             "3. Al joc, Opcions > Vídeo > Escala de la interfície: el mateix número "
+                             f"que «escala GUI» al Clicker (ara {escala}).\n"
+                             "4. Finestra maximitzada o pantalla completa (F11).")
+        return eina_trencant(img, fixa or casella, escala), fixa or casella, ""
+    except (OSError, IndexError):
+        return None, 0, "No puc capturar la finestra del joc: posa-la en mode finestra maximitzada."
+
+
+def perill_canya(hwnd, parar):
+    """Missatge per aturar la pesca abans de llançar, o "" si la canya (la de la mà) està bé.
+    Si no la veu ho torna a provar uns segons: mai pesca sense poder-la protegir."""
+    for _ in range(5):
+        estat, casella, motiu = mira_eina(hwnd, 0, ESCALA)
+        if estat is False:
+            return ""
+        if estat:
+            return f"Pesca aturada: la canya (casella {casella}) és a punt de trencar-se."
+        if parar.wait(1):
+            return ""
+    return "Pesca aturada per no trencar la canya: no la veig. " + motiu
+
+
 def pescar(hwnd, parar=None, avisa=print):
     """Pesca fins que s'activa parar (l'app) o Ctrl+C (consola).
 
@@ -295,6 +369,13 @@ def pescar(hwnd, parar=None, avisa=print):
             al_davant(hwnd, cercle)
             prox_camera = time.time() + random.uniform(*CAMERA)
             time.sleep(random.uniform(0.3, 0.6))
+        if PROTEGIR:                         # abans de cada llançament: la canya ja és recollida
+            perill = perill_canya(hwnd, parar)
+            if perill:
+                avisa(perill)
+                return
+            if parar.is_set():
+                break
         lloc, fons, _ = llancar(hwnd)
         if lloc is None:
             fallades += 1
@@ -332,7 +413,8 @@ def pescar(hwnd, parar=None, avisa=print):
                 time.sleep(max(0, espera - (time.time() - enfonsat)))
                 clic(hwnd)                       # recull
                 peixos += 1
-                avisa(f"Peix {peixos} (reacció {(time.time() - enfonsat) * 1000:.0f} ms)")
+                avisa(f"Peix {peixos} (reacció {(time.time() - enfonsat) * 1000:.0f} ms)"
+                      + (" · vigilant la canya" if PROTEGIR else ""))
                 break
         else:
             clic(hwnd)                           # no ha picat: recull igualment
