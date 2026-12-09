@@ -24,20 +24,25 @@ MISSATGES = {"esquerre": (0x0201, 0x0202, 0x01), "mig": (0x0207, 0x0208, 0x10), 
 
 AJUDA = """Com funciona el Clicker
 
-• Posa el cursor on vulguis clicar i prem la tecla d'activació (per defecte 6). Funciona encara que la finestra activa sigui una altra, com el joc.
-• Mode «mantenir»: clica mentre tens la tecla premuda.
-• Mode «commutar»: prem un cop per engegar i un altre per aturar.
+• Posa el cursor on vulguis clicar i prem la tecla d'activació (per defecte 6). Pot ser una tecla o un botó del ratolí (dret, del mig o els laterals). Funciona encara que la finestra activa sigui una altra, com el joc.
+• Mode «Mantenir»: clica mentre tens la tecla premuda.
+• Mode «Toggle»: prem un cop per engegar i un altre per aturar.
 • «Aturar a»: s'atura sol després de N clics (0 = sense límit). El comptador torna a 0 cada vegada que engega.
 • On clica: «a tot arreu» és un clic de veritat on hi ha el cursor, a qualsevol finestra. «Només al joc» clica dins de Minecraft encara que tinguis una altra finestra al davant, sense tocar el ratolí (cal F3 + P al joc i que la finestra no estigui minimitzada).
 • Què clica: botó esquerre, del mig o dret del ratolí, o una tecla del teclat.
-• Per canviar una tecla, prem el seu botó i després la tecla nova.
+• Per canviar una tecla, prem el seu botó i després la tecla o el botó del ratolí nou (Esc cancel·la).
 • STOP l'atura de seguida.
 
 Alguns servidors no permeten els autoclickers: comprova'n les normes."""
 
 
+RATOLI = {0x01: "Clic esq.", 0x02: "Clic dret", 0x04: "Clic mig", 0x05: "Ratolí 4", 0x06: "Ratolí 5"}
+
+
 def nom_tecla(vk):
-    """0x36 -> '6', 0x70 -> 'F1'... (el nom que Windows dona a la tecla)."""
+    """0x36 -> '6', 0x70 -> 'F1', 0x05 -> 'Ratolí 4'... (el nom que Windows dona a la tecla)."""
+    if vk in RATOLI:
+        return RATOLI[vk]
     scan = user32.MapVirtualKeyW(vk, 0)
     text = ctypes.create_unicode_buffer(32)
     if scan and user32.GetKeyNameTextW(scan << 16, text, 32):
@@ -59,6 +64,8 @@ class Clicker:
         self.hwnd = None
         self.error = ""
         self.vigila = True         # fals mentre es tria una tecla nova a la finestra
+        self.capta = None          # funció que rep la tecla nova (mentre se'n tria una)
+        self.capta_ratoli = False  # si la tecla nova pot ser un botó del ratolí
         self.clicant = False
         self.clics = 0
         self.recents = collections.deque()  # moments dels clics de l'últim segon
@@ -112,7 +119,23 @@ class Clicker:
         ctypes.windll.winmm.timeBeginPeriod(1)  # sleep() precís de 1 ms (si no, uns 15 ms)
         abans = False
         proper = 0.0
+        premudes = None
         while True:
+            if self.capta:
+                # la primera tecla que es prem de nou (el clic al botó «canvia» no compta: ja era premuda)
+                ara_premudes = {vk for vk in range(2, 0xFF) if user32.GetAsyncKeyState(vk) & 0x8000}
+                if premudes is None:      # primera volta: el que ja era premut no compta
+                    premudes = ara_premudes
+                noves = sorted(vk for vk in ara_premudes - premudes
+                               if self.capta_ratoli or vk not in RATOLI)
+                premudes = ara_premudes
+                if noves:
+                    capta, self.capta = self.capta, None
+                    capta(None if noves[0] == 0x1B else noves[0])  # Esc cancel·la
+                    abans = True          # la tecla nova encara és premuda: que no engegui en deixar-la
+                time.sleep(0.005)
+                continue
+            premudes = None
             prem = self.vigila and bool(user32.GetAsyncKeyState(self.vk) & 0x8000)
             if prem != abans:
                 if self.mode == "commutar":
@@ -136,100 +159,95 @@ class Clicker:
             time.sleep(0.001)
 
 
-class Pestanya:
-    """La pestanya «Clicker» de Minecraft Gadgets."""
+FONS = "#1e1e1e"
+TEXT = {"bg": FONS, "fg": "#e8e8e8", "font": ("Segoe UI", 11)}
+PETIT = {"bg": FONS, "fg": "#8b8b8b", "font": ("Segoe UI", 8)}
+BOTO = {"relief": "flat", "bg": "#333", "fg": "#e8e8e8", "activebackground": "#444",
+        "activeforeground": "#e8e8e8", "font": ("Segoe UI", 10), "cursor": "hand2"}
+CAMP = {"bg": "#333", "fg": "#e8e8e8", "relief": "flat", "insertbackground": "#e8e8e8",
+        "justify": "center", "font": ("Segoe UI", 11), "width": 6}
 
-    def __init__(self, pare):
-        self.c = Clicker()
-        self.canviant = None       # "vk" o "vk_clic" mentre s'espera la tecla nova
-        fons = "#1e1e1e"
-        self.f = tk.Frame(pare, bg=fons)
-        estil = {"bg": fons, "fg": "#e8e8e8", "font": ("Segoe UI", 11)}
-        petit = {"bg": fons, "fg": "#8b8b8b", "font": ("Segoe UI", 8)}
-        boto = {"relief": "flat", "bg": "#333", "fg": "#e8e8e8", "activebackground": "#444"}
-        opcio = {"bg": fons, "fg": "#e8e8e8", "selectcolor": "#333", "activebackground": fons,
-                 "activeforeground": "#e8e8e8", "font": ("Segoe UI", 10)}
 
-        self.estat = tk.Label(self.f, font=("Segoe UI", 18, "bold"), bg=fons)
-        self.estat.grid(row=0, column=0, columnspan=2, sticky="w")
-        tk.Label(self.f, text="Clics", anchor="w", **estil).grid(row=1, column=0, sticky="w")
-        self.clics = tk.Label(self.f, anchor="e", **estil)
-        self.clics.grid(row=1, column=1, sticky="e")
-        tk.Label(self.f, text="Clics/s ara", anchor="w", **estil).grid(row=2, column=0, sticky="w")
-        self.ara = tk.Label(self.f, anchor="e", **estil)
-        self.ara.grid(row=2, column=1, sticky="e")
+class Opcions(tk.Frame):
+    """Botons units on només n'hi ha un de triat (com unes pestanyes petites)."""
 
-        def fila(r, text):
-            tk.Label(self.f, text=text, anchor="w", **estil).grid(row=r, column=0, sticky="w",
-                                                                  padx=(0, 16), pady=(6, 0))
-        fila(3, "Tecla d'activació")
-        self.b_vk = tk.Button(self.f, command=lambda: self.canvia("vk"), width=8, **boto)
-        self.b_vk.grid(row=3, column=1, sticky="e", pady=(6, 0))
-
-        fila(4, "Mode")
-        self.mode = tk.StringVar(value=self.c.mode)
-        modes = tk.Frame(self.f, bg=fons)
-        modes.grid(row=4, column=1, sticky="e", pady=(6, 0))
-        for m in ("mantenir", "commutar"):
-            tk.Radiobutton(modes, text=m, value=m, variable=self.mode, command=self.desa,
-                           **opcio).pack(side="left")
-
-        fila(5, "Clics per segon")
-        self.cps = tk.Spinbox(self.f, from_=1, to=100, width=6, command=self.desa, **self.camp())
-        self.cps.grid(row=5, column=1, sticky="e", pady=(6, 0))
-        self.cps.delete(0, "end")
-        self.cps.insert(0, "10")
-
-        fila(6, "Aturar a (0 = mai)")
-        self.limit = tk.Spinbox(self.f, from_=0, to=1_000_000, width=6, command=self.desa, **self.camp())
-        self.limit.grid(row=6, column=1, sticky="e", pady=(6, 0))
-        for camp in (self.cps, self.limit):
-            camp.bind("<KeyRelease>", lambda _: self.desa())
-
-        fila(7, "On clica")
-        self.on = tk.StringVar(value=self.c.on)
-        ons = tk.Frame(self.f, bg=fons)
-        ons.grid(row=7, column=1, sticky="e", pady=(6, 0))
-        for valor, text in (("tot", "a tot arreu"), ("joc", "només al joc")):
-            tk.Radiobutton(ons, text=text, value=valor, variable=self.on, command=self.desa,
-                           **opcio).pack(side="left")
-
-        fila(8, "Què clica")
-        self.boto = tk.StringVar(value=self.c.boto)
-        quins = tk.Frame(self.f, bg=fons)
-        quins.grid(row=9, column=0, columnspan=2, sticky="w")
-        for valor, text in (("esquerre", "Esquerre"), ("mig", "Mig"), ("dret", "Dret"), ("tecla", "Tecla:")):
-            tk.Radiobutton(quins, text=text, value=valor, variable=self.boto, command=self.desa,
-                           **opcio).pack(side="left")
-        self.b_vk_clic = tk.Button(quins, command=lambda: self.canvia("vk_clic"), width=6, **boto)
-        self.b_vk_clic.pack(side="left", padx=(2, 0))
-
-        self.avis = tk.Label(self.f, anchor="w", **petit)
-        self.avis.grid(row=10, column=0, columnspan=2, sticky="w", pady=(8, 0))
-        baix = tk.Frame(self.f, bg=fons)
-        baix.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(6, 0))
-        tk.Button(baix, text="⏹ STOP", command=self.c.atura, relief="flat", bg="#b62324",
-                  activebackground="#da3633", fg="#ffffff", font=("Segoe UI", 11, "bold"),
-                  width=9).pack(side="left", padx=(0, 6))
-        tk.Button(baix, text="Ajuda", command=lambda: messagebox.showinfo("Ajuda", AJUDA, parent=self.f),
-                  width=9, **boto).pack(side="left")
-        signa = tk.Label(baix, text="Developed by Vlarac", cursor="hand2",
-                         bg=fons, fg="#6e7681", font=("Segoe UI", 8, "underline"))
-        signa.pack(side="right")
-        signa.bind("<Button-1>", lambda _: webbrowser.open("https://github.com/Vlarac03"))
-
-        self.f.bind_all("<Key>", self.tecla_nova, add="+")
+    def __init__(self, pare, opcions, valor, quan_canvia):
+        super().__init__(pare, bg=FONS)
+        self.valor, self.quan_canvia, self.botons = valor, quan_canvia, {}
+        for clau, text in opcions:
+            b = tk.Button(self, text=text, command=lambda c=clau: self.tria(c), padx=8, bd=0, **BOTO)
+            b.pack(side="left", padx=(0, 2))
+            self.botons[clau] = b
         self.pinta()
 
-    @staticmethod
-    def camp():
-        return {"bg": "#333", "fg": "#e8e8e8", "buttonbackground": "#444", "relief": "flat",
-                "insertbackground": "#e8e8e8", "justify": "right", "font": ("Segoe UI", 10)}
+    def tria(self, clau):
+        self.valor = clau
+        self.pinta()
+        self.quan_canvia(clau)
+
+    def pinta(self):
+        for clau, b in self.botons.items():
+            triat = clau == self.valor
+            b.config(bg="#238636" if triat else "#333", fg="#ffffff" if triat else "#b0b0b0",
+                     activebackground="#2ea043" if triat else "#444")
+
+
+class Pestanya:
+    """La pestanya «Clicker» de Minecraft Gadgets, amb el mateix aspecte que la de Pesca."""
+
+    def __init__(self, pare):
+        self.c = c = Clicker()
+        self.canviant = None       # "vk" o "vk_clic" mentre s'espera la tecla nova
+        self.f = f = tk.Frame(pare, bg=FONS)
+        f.columnconfigure(1, weight=1)
+
+        self.estat = tk.Label(f, font=("Segoe UI", 18, "bold"), bg=FONS, anchor="w")
+        self.estat.grid(row=0, column=0, columnspan=2, sticky="w")
+        self.clics = self.fila(1, "Clics", lambda pare: tk.Label(pare, anchor="e", **TEXT))
+        self.ara = self.fila(2, "Clics per segon ara", lambda pare: tk.Label(pare, anchor="e", **TEXT))
+        tk.Frame(f, bg="#333", height=1).grid(row=3, column=0, columnspan=2, sticky="ew", pady=8)
+
+        self.b_vk = self.fila(4, "Tecla d'activació",
+                              lambda pare: tk.Button(pare, command=lambda: self.canvia("vk"), width=9, **BOTO))
+        self.fila(5, "Mode", lambda pare: Opcions(pare, (("mantenir", "Mantenir"), ("commutar", "Toggle")),
+                                                    c.mode, lambda v: setattr(c, "mode", v)))
+        self.cps = self.fila(6, "Clics per segon", lambda pare: tk.Entry(pare, **CAMP))
+        self.limit = self.fila(7, "Aturar a (0 = mai)", lambda pare: tk.Entry(pare, **CAMP))
+        self.cps.insert(0, "10")
+        self.limit.insert(0, "0")
+        for camp in (self.cps, self.limit):
+            camp.bind("<KeyRelease>", lambda _: self.desa())
+            camp.bind("<FocusOut>", lambda _: self.mostra_camps())
+        self.fila(8, "Què clica", lambda pare: Opcions(
+            pare, (("esquerre", "Esquerre"), ("mig", "Mig"), ("dret", "Dret"), ("tecla", "Tecla")),
+            c.boto, lambda v: setattr(c, "boto", v)))
+        self.l_vk_clic = tk.Label(f, text="Tecla que prem", anchor="w", **TEXT)
+        self.b_vk_clic = tk.Button(f, command=lambda: self.canvia("vk_clic"), width=9, **BOTO)
+        self.fila(10, "On clica", lambda pare: Opcions(pare, (("tot", "A tot arreu"), ("joc", "Només al joc")),
+                                                         c.on, lambda v: setattr(c, "on", v)))
+
+        self.avis = tk.Label(f, anchor="w", justify="left", wraplength=330, **PETIT)
+        self.avis.grid(row=11, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        baix = tk.Frame(f, bg=FONS)
+        baix.grid(row=12, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        tk.Button(baix, text="? Ajuda", width=9, command=lambda: messagebox.showinfo("Ajuda", AJUDA, parent=f),
+                  **BOTO).pack(side="left")
+        signa = tk.Label(baix, text="Developed by Vlarac", cursor="hand2",
+                         bg=FONS, fg="#6e7681", font=("Segoe UI", 8, "underline"))
+        signa.pack(side="right")
+        signa.bind("<Button-1>", lambda _: webbrowser.open("https://github.com/Vlarac03"))
+        self.stop = tk.Button(f, text="⏹ STOP", command=c.atura, relief="flat", fg="#ffffff",
+                              font=("Segoe UI", 11, "bold"), pady=4)
+        self.stop.grid(row=13, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.pinta()
+
+    def fila(self, r, text, fer):
+        tk.Label(self.f, text=text, anchor="w", **TEXT).grid(row=r, column=0, sticky="w", padx=(0, 16), pady=2)
+        w = fer(self.f)
+        w.grid(row=r, column=1, sticky="e", pady=2)
+        return w
 
     def desa(self):
-        self.c.mode = self.mode.get()
-        self.c.boto = self.boto.get()
-        self.c.on = self.on.get()
         try:
             self.c.cps = min(max(float(self.cps.get().replace(",", ".")), 1), 100)
         except ValueError:
@@ -239,44 +257,57 @@ class Pestanya:
         except ValueError:
             pass
 
-    def canvia(self, quina):
-        """Espera que es premi la tecla nova (a la finestra de l'app)."""
-        self.c.atura()
-        self.c.vigila = False
-        self.canviant = quina
-        self.f.focus_set()
-        self.pinta()
+    def mostra_camps(self):
+        """En sortir del camp, hi deixa el valor que es fa servir de veritat."""
+        for camp, valor in ((self.cps, f"{self.c.cps:g}"), (self.limit, str(self.c.limit))):
+            camp.delete(0, "end")
+            camp.insert(0, valor)
 
-    def tecla_nova(self, e):
-        if not self.canviant:
-            return
-        if e.keycode != 0x1B:       # Esc cancel·la
-            setattr(self.c, self.canviant, e.keycode)  # a Windows, keycode és el codi virtual de la tecla
+    def canvia(self, quina):
+        """Espera la tecla nova (a qualsevol finestra; el fil del clicker la detecta)."""
+        self.c.atura()
+        self.canviant = quina
+        self.c.capta_ratoli = quina == "vk"   # la tecla que prem el clicker ha de ser del teclat
+        self.c.capta = lambda vk: self.tecla_nova(quina, vk)
+
+    def tecla_nova(self, quina, vk):    # crida-la des del fil del clicker
+        if vk is not None:
+            setattr(self.c, quina, vk)
         self.canviant = None
-        # que la tecla que acabes de prémer no engegui el clicker en deixar-la anar
-        self.f.after(300, lambda: setattr(self.c, "vigila", True))
-        self.pinta()
 
     def pinta(self):
         c = self.c
         if c.clicant:
             self.estat.config(text="● Clicant", fg="#7ee787")
+            self.stop.config(state="normal", bg="#b62324", activebackground="#da3633")
         else:
-            self.estat.config(text="○ Idle", fg="#8b8b8b")
+            self.estat.config(text="○ Aturat", fg="#8b8b8b")
+            self.stop.config(state="disabled", bg="#333")
         self.clics.config(text=f"{c.clics}" + (f" / {c.limit}" if c.limit else ""))
         self.ara.config(text=str(c.per_segon()))
         self.b_vk.config(text="prem…" if self.canviant == "vk" else nom_tecla(c.vk))
         self.b_vk_clic.config(text="prem…" if self.canviant == "vk_clic" else nom_tecla(c.vk_clic))
+        if c.boto == "tecla":
+            self.l_vk_clic.grid(row=9, column=0, sticky="w", padx=(0, 16), pady=2)
+            self.b_vk_clic.grid(row=9, column=1, sticky="e", pady=2)
+        else:
+            self.l_vk_clic.grid_remove()
+            self.b_vk_clic.grid_remove()
+        mateix = c.on == "tot" and (c.vk == c.vk_clic if c.boto == "tecla"
+                                    else RATOLI.get(c.vk) == {"esquerre": "Clic esq.", "mig": "Clic mig",
+                                                              "dret": "Clic dret"}[c.boto])
         if c.error:
             self.avis.config(text=c.error)
         elif self.canviant:
-            self.avis.config(text="Prem la tecla nova (Esc per cancel·lar).")
+            self.avis.config(text="Prem la tecla o el botó del ratolí nou (Esc per cancel·lar).")
+        elif mateix:
+            self.avis.config(text="Compte: la tecla d'activació és la mateixa que clica; tria'n una altra.")
         elif c.mode == "mantenir":
-            self.avis.config(text=f"Mantén {nom_tecla(c.vk)} premuda per clicar" + (" dins del joc." if c.on == "joc" else " on hi ha el cursor."))
+            self.avis.config(text=f"Mantén {nom_tecla(c.vk)} premuda per clicar"
+                                  + (" dins del joc." if c.on == "joc" else " on hi ha el cursor."))
         else:
             self.avis.config(text=f"Prem {nom_tecla(c.vk)} per engegar o aturar.")
         self.f.after(100, self.pinta)
-
 
 def prova():
     """Comprova el comptador, el límit i la velocitat amb una tecla que no fa res (F24)."""

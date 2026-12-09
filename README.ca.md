@@ -6,20 +6,20 @@
 
 <p align="center">Eines petites per a Minecraft Java a Windows: un ajudant de pesca AFK amb tauler de guanys i un autoclicker.<br>Tot en una sola finestra amb dues pestanyes.</p>
 
-<p align="center"><img src="docs/tauler.png" width="314" alt="Pestanya Pesca"> <img src="docs/clicker.png" width="360" alt="Pestanya Clicker"></p>
+<p align="center"><img src="docs/tauler.png" width="360" alt="Pestanya Pesca"> <img src="docs/clicker.png" width="360" alt="Pestanya Clicker"></p>
 
 ## Pestanya Pesca
 
 - **Pesca en segon pla.** Llegeix la finestra del joc amb `PrintWindow` i llança i recull amb missatges de finestra, així que pot tenir altres finestres al damunt.
 - **Picada amb el suro enfonsat del tot.** Troba el suro vermell al costat de la creu i recull només quan s'ha enfonsat del tot, amb un retard de reacció humà (uns 250 ms).
-- **Anti-AFK, tot a intervals aleatoris:** un petit cercle de càmera cada 30-60 s, un pas amb A/D cada 5-10 min i `/pesca sellall` cada 7-10 min. Les accions amb el ratolí esperen 3 s sense que es toqui el ratolí ni el teclat, i el cursor torna on era.
+- **Anti-AFK, tot a intervals aleatoris:** un petit cercle de càmera cada 30-60 s, un pas amb A/D cada 5-10 min i `/pesca sellall` cada 7-10 min. Els rangs es canvien a la pestanya **⚙ Ajustos** i es recorden. Les accions amb el ratolí esperen 3 s sense que es toqui el ratolí ni el teclat, i el cursor torna on era.
 - **Tauler de guanys.** Segueix el xat a `latest.log` i mostra diners per hora, per minut i per peix, total venut, peixos pescats i venuts i l'última venda. Botons de pausa i reinici.
 - **Un sol botó** per activar i aturar la pesca automàtica.
 
 ## Pestanya Clicker
 
-- **Tecla d'activació global** (per defecte `6`, configurable), vigilada a qualsevol finestra.
-- Mode **mantenir** (clica mentre la tecla està premuda) o **commutar** (prem per engegar i aturar).
+- **Tecla d'activació global** (per defecte `6`): qualsevol tecla o un botó del ratolí (dret, del mig o laterals), vigilada a qualsevol finestra.
+- Mode **Mantenir** (clica mentre la tecla està premuda) o **Toggle** (prem per engegar i aturar).
 - **Clics per segon** (1-100), **aturar després de N clics** (0 = sense límit), comptador de clics, clics per segon en directe i botons **STOP** i **Ajuda**.
 - **Què clica:** botó esquerre, del mig o dret del ratolí, o una tecla del teclat.
 - **On clica:** *a tot arreu* (un clic de veritat on hi ha el cursor, a qualsevol finestra) o *només al joc* (enviat a la finestra de Minecraft en segon pla, sense tocar el ratolí).

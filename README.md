@@ -6,20 +6,20 @@
 
 <p align="center">Small tools for Minecraft Java on Windows: an AFK fishing helper with an earnings dashboard, and an autoclicker.<br>Both live in one window with two tabs.</p>
 
-<p align="center"><img src="docs/tauler.png" width="314" alt="Fishing tab"> <img src="docs/clicker.png" width="360" alt="Clicker tab"></p>
+<p align="center"><img src="docs/tauler.png" width="360" alt="Fishing tab"> <img src="docs/clicker.png" width="360" alt="Clicker tab"></p>
 
 ## Fishing tab
 
 - **Background fishing.** Reads the game window with `PrintWindow` and casts and reels with window messages, so other windows can be on top.
 - **Full-submersion bite detection.** Finds the red bobber next to the crosshair and reels only once it has fully sunk, after a human-like reaction delay (about 250 ms).
-- **Anti-AFK, all at random intervals:** a small camera circle every 30–60 s, an A/D step every 5–10 min and `/pesca sellall` every 7–10 min. Mouse actions wait until the keyboard and mouse have been idle for 3 s, and the cursor returns to where it was.
+- **Anti-AFK, all at random intervals:** a small camera circle every 30–60 s, an A/D step every 5–10 min and `/pesca sellall` every 7–10 min. The ranges can be changed in the **⚙ Ajustos** tab and are remembered. Mouse actions wait until the keyboard and mouse have been idle for 3 s, and the cursor returns to where it was.
 - **Earnings dashboard.** Follows the chat in `latest.log` and shows money per hour, per minute and per fish, total sold, fish caught and sold, and the last sale. Pause and reset buttons.
 - **One button** to start and stop automatic fishing.
 
 ## Clicker tab
 
-- **Global activation key** (default `6`, configurable), watched in any window.
-- **Hold** mode (clicks while the key is held) or **toggle** mode (press to start and stop).
+- **Global activation key** (default `6`): any keyboard key or a mouse button (right, middle or side buttons), watched in any window.
+- **Hold** mode (clicks while the key is held) or **Toggle** mode (press to start and stop).
 - **Clicks per second** (1–100), **stop after N clicks** (0 = no limit), click counter, live clicks per second, **STOP** and **Help** buttons.
 - **What to click:** left, middle or right mouse button, or a keyboard key.
 - **Where to click:** *everywhere* (a real click at the cursor, any window) or *game only* (sent to the Minecraft window in the background, without touching the mouse).

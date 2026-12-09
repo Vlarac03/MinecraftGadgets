@@ -6,20 +6,20 @@
 
 <p align="center">Pequeñas herramientas para Minecraft Java en Windows: un ayudante de pesca AFK con panel de ganancias y un autoclicker.<br>Todo en una sola ventana con dos pestañas.</p>
 
-<p align="center"><img src="docs/tauler.png" width="314" alt="Pestaña Pesca"> <img src="docs/clicker.png" width="360" alt="Pestaña Clicker"></p>
+<p align="center"><img src="docs/tauler.png" width="360" alt="Pestaña Pesca"> <img src="docs/clicker.png" width="360" alt="Pestaña Clicker"></p>
 
 ## Pestaña Pesca
 
 - **Pesca en segundo plano.** Lee la ventana del juego con `PrintWindow` y lanza y recoge con mensajes de ventana, así que puede tener otras ventanas encima.
 - **Picada con el corcho hundido del todo.** Encuentra el corcho rojo junto a la cruz y recoge solo cuando se ha hundido del todo, con un retraso de reacción humano (unos 250 ms).
-- **Anti-AFK, todo a intervalos aleatorios:** un pequeño círculo de cámara cada 30-60 s, un paso con A/D cada 5-10 min y `/pesca sellall` cada 7-10 min. Las acciones con el ratón esperan 3 s sin que se toque el ratón ni el teclado, y el cursor vuelve a donde estaba.
+- **Anti-AFK, todo a intervalos aleatorios:** un pequeño círculo de cámara cada 30-60 s, un paso con A/D cada 5-10 min y `/pesca sellall` cada 7-10 min. Los rangos se cambian en la pestaña **⚙ Ajustos** y se recuerdan. Las acciones con el ratón esperan 3 s sin que se toque el ratón ni el teclado, y el cursor vuelve a donde estaba.
 - **Panel de ganancias.** Sigue el chat en `latest.log` y muestra dinero por hora, por minuto y por pez, total vendido, peces pescados y vendidos y la última venta. Botones de pausa y reinicio.
 - **Un solo botón** para activar y detener la pesca automática.
 
 ## Pestaña Clicker
 
-- **Tecla de activación global** (por defecto `6`, configurable), vigilada en cualquier ventana.
-- Modo **mantener** (clica mientras la tecla está pulsada) o **conmutar** (pulsa para iniciar y detener).
+- **Tecla de activación global** (por defecto `6`): cualquier tecla o un botón del ratón (derecho, central o laterales), vigilada en cualquier ventana.
+- Modo **Mantener** (clica mientras la tecla está pulsada) o **Toggle** (pulsa para iniciar y detener).
 - **Clics por segundo** (1-100), **detener tras N clics** (0 = sin límite), contador de clics, clics por segundo en directo y botones **STOP** y **Ayuda**.
 - **Qué clica:** botón izquierdo, central o derecho del ratón, o una tecla del teclado.
 - **Dónde clica:** *en todas partes* (un clic real donde está el cursor, en cualquier ventana) o *solo en el juego* (enviado a la ventana de Minecraft en segundo plano, sin tocar el ratón).

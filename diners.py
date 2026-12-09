@@ -15,6 +15,7 @@ Fa servir els missatges del servidor:
 Executa:  python diners.py      (o MinecraftGadgets.exe)
 """
 import glob
+import json
 import os
 import re
 import sys
@@ -24,12 +25,38 @@ import tkinter as tk
 import webbrowser
 
 import pesca
-from clicker import Pestanya
+from clicker import BOTO, CAMP, Pestanya
 
 # el servidor posa icones (caràcters privats) abans del text i abans del $
 PESCAT = re.compile(r"\[CHAT\].*?El jugador (\S+) ha pescado: (.+)")
 VENUT = re.compile(r"\[CHAT\].*?Has vendido (\d+) pez/peces por\D*([\d.,]+)")
 USUARI = re.compile(r"Setting user: (\S+)")
+
+# rangs de temps de l'anti-AFK que es poden canviar a «⚙ Ajustos» (desats entre sessions)
+CONFIG = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "MinecraftGadgets", "config.json")
+RANGS = [("CAMERA", "Cercle de càmera", "s", 1), ("PAS", "Pas A/D", "min", 60), ("VENDA", "Venda (/pesca sellall)", "min", 60)]
+
+
+DEFECTE = {nom: getattr(pesca, nom) for nom, *_ in RANGS}
+
+
+def carrega_config():
+    """Aplica a pesca.py els rangs desats (si n'hi ha i són bons)."""
+    try:
+        with open(CONFIG, encoding="utf-8") as f:
+            desat = json.load(f)
+        for nom, *_ in RANGS:
+            a, b = (float(x) for x in desat[nom])
+            if 1 <= a <= b:
+                setattr(pesca, nom, (a, b))
+    except (OSError, ValueError, KeyError, TypeError):
+        pass                       # sense fitxer o fitxer espatllat: valors per defecte
+
+
+def desa_config():
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    with open(CONFIG, "w", encoding="utf-8") as f:
+        json.dump({nom: list(getattr(pesca, nom)) for nom, *_ in RANGS}, f)
 
 
 def diners(text):
@@ -131,6 +158,7 @@ class App:
         arrel.resizable(False, False)
         self.w = tk.Frame(arrel, bg="#1e1e1e")   # la pestanya Pesca
         clicker = Pestanya(arrel)
+        ajustos = self.fer_ajustos(arrel)
         pestanyes = tk.Frame(arrel, bg="#1e1e1e")
         pestanyes.grid(row=0, column=0, sticky="w", pady=(0, 10))
         botons_p = {}
@@ -138,11 +166,17 @@ class App:
         def mostra(nom):
             for n, (boto_p, marc) in botons_p.items():
                 boto_p.config(bg="#333" if n == nom else "#1e1e1e", fg="#e8e8e8" if n == nom else "#8b8b8b")
-                marc.grid(row=1, column=0, sticky="nsew") if n == nom else marc.grid_remove()
-        for nom, marc in (("Pesca", self.w), ("Clicker", clicker.f)):
+                if n == nom:
+                    marc.tkraise()  # totes dues a la mateixa casella: la finestra no canvia de mida
+
+        for nom, marc in (("Pesca", self.w), ("Clicker", clicker.f), ("⚙ Ajustos", ajustos)):
             botons_p[nom] = (tk.Button(pestanyes, text=nom, command=lambda n=nom: mostra(n), relief="flat",
-                                       activebackground="#444", font=("Segoe UI", 10, "bold"), width=9), marc)
+                                       activebackground="#444", font=("Segoe UI", 10, "bold"), width=9,
+                                       bd=0, highlightthickness=0, takefocus=0), marc)
             botons_p[nom][0].pack(side="left", padx=(0, 4))
+            marc.grid(row=1, column=0, sticky="nsew")
+        self.w.columnconfigure(1, weight=1)
+        self.mostra = mostra
         mostra("Pesca")
         estil = {"bg": "#1e1e1e", "fg": "#e8e8e8", "font": ("Segoe UI", 11)}
         gran = {"bg": "#1e1e1e", "fg": "#7ee787", "font": ("Segoe UI", 18, "bold")}
@@ -169,12 +203,15 @@ class App:
         boto = {"relief": "flat", "bg": "#333", "fg": "#e8e8e8", "activebackground": "#444", "width": 9}
         self.boto_pausa = tk.Button(botons, text="⏸ Pausa", command=self.pausa, **boto)
         self.boto_pausa.pack(side="left", padx=(0, 6))
-        tk.Button(botons, text="Reinicia", command=self.reinicia, **boto).pack(side="left")
+        tk.Button(botons, text="Reinicia", command=self.reinicia, **boto).pack(side="left", padx=(0, 6))
+        tk.Button(botons, text="⚙", command=lambda: self.mostra("⚙ Ajustos"), relief="flat", bg="#333", fg="#e8e8e8",
+                  activebackground="#444", width=3).pack(side="left")
         signa = tk.Label(self.w, text="Developed by Vlarac", cursor="hand2",
                          bg="#1e1e1e", fg="#6e7681", font=("Segoe UI", 8, "underline"))
         signa.grid(row=8, column=1, sticky="e", pady=(6, 0))
         signa.bind("<Button-1>", lambda _: webbrowser.open("https://github.com/Vlarac03"))
 
+        carrega_config()
         self.obrir(final=True)
         self.actualitza()
         self.w.mainloop()
@@ -188,6 +225,59 @@ class App:
         pausat = self.c.pausa(time.time())
         self.boto_pausa.config(text="▶ Continua" if pausat else "⏸ Pausa")
         self.pinta()
+
+    def fer_ajustos(self, pare):
+        """Pestanya per triar cada quant es fa cada acció anti-AFK (mínim i màxim, a l'atzar entremig)."""
+        fons = "#1e1e1e"
+        w = tk.Frame(pare, bg=fons)
+        text = {"bg": fons, "fg": "#e8e8e8", "font": ("Segoe UI", 11)}
+        tk.Label(w, text="Cada quant es fa cada acció", font=("Segoe UI", 13, "bold"), bg=fons,
+                 fg="#7ee787").grid(row=0, column=0, columnspan=5, sticky="w", pady=(0, 8))
+        camps = {}
+        for i, (nom, etiqueta, unitat, factor) in enumerate(RANGS, start=1):
+            tk.Label(w, text=etiqueta, anchor="w", **text).grid(row=i, column=0, sticky="w", padx=(0, 16), pady=3)
+            parell = []
+            for j, valor in enumerate(getattr(pesca, nom)):
+                e = tk.Entry(w, **CAMP)
+                e.insert(0, f"{valor / factor:g}")
+                e.grid(row=i, column=1 + 2 * j, pady=3)
+                parell.append(e)
+            tk.Label(w, text="a", **text).grid(row=i, column=2, padx=4)
+            tk.Label(w, text=unitat, **text).grid(row=i, column=4, sticky="w", padx=(6, 0))
+            camps[nom] = (parell, factor)
+        avis = tk.Label(w, text="Cada vegada tria un temps a l'atzar dins del rang.", anchor="w",
+                        bg=fons, fg="#8b8b8b", font=("Segoe UI", 8))
+        avis.grid(row=4, column=0, columnspan=5, sticky="w", pady=(8, 0))
+
+        def desa():
+            nous = {}
+            for nom, (parell, factor) in camps.items():
+                try:
+                    a, b = (float(e.get().replace(",", ".")) * factor for e in parell)
+                except ValueError:
+                    avis.config(text="Hi ha algun valor que no és un número.", fg="#f85149")
+                    return
+                if not 1 <= a <= b:
+                    avis.config(text="El mínim ha de ser més petit que el màxim (i més d'1 s).", fg="#f85149")
+                    return
+                nous[nom] = (a, b)
+            for nom, rang in nous.items():
+                setattr(pesca, nom, rang)   # pesca.py els llegeix cada vegada que programa la propera
+            desa_config()
+            avis.config(text="Desat.", fg="#7ee787")
+            self.mostra("Pesca")
+
+        def defecte():
+            for nom, (parell, factor) in camps.items():
+                for e, valor in zip(parell, DEFECTE[nom]):
+                    e.delete(0, "end")
+                    e.insert(0, f"{valor / factor:g}")
+        baix = tk.Frame(w, bg=fons)
+        baix.grid(row=5, column=0, columnspan=5, sticky="ew", pady=(10, 0))
+        tk.Button(baix, text="Per defecte", command=defecte, width=11, **BOTO).pack(side="left")
+        tk.Button(baix, text="Desa", command=desa, relief="flat", bg="#238636", activebackground="#2ea043",
+                  fg="#ffffff", font=("Segoe UI", 10, "bold"), width=9, cursor="hand2").pack(side="right")
+        return w
 
     def pesca(self):
         """Activa o atura la pesca automàtica (en un fil, perquè la finestra no es bloquegi)."""
