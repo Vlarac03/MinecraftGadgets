@@ -6,7 +6,7 @@
 
 <p align="center">Small tools for Minecraft Java on Windows: an AFK fishing helper with an earnings dashboard, and an autoclicker.<br>Both live in one window with two tabs.</p>
 
-<p align="center"><img src="docs/tauler.png" width="360" alt="Fishing tab"> <img src="docs/clicker.png" width="360" alt="Clicker tab"></p>
+<p align="center"><img src="docs/tauler.png" width="260" alt="Fishing tab"> <img src="docs/clicker.png" width="260" alt="Clicker tab"> <img src="docs/ajustos.png" width="260" alt="Settings"></p>
 
 ## Fishing tab
 
@@ -25,7 +25,12 @@
 - **Where to click:** *everywhere* (a real click at the cursor, any window) or *game only* (sent to the Minecraft window in the background, without touching the mouse).
 - **How to click:** repeated clicks, or *held* (keeps the button or key pressed the whole time, for mining, and releases it when stopped).
 - **Move the camera (anti-AFK):** optionally makes a small camera circle every 30–60 s (same range as the fishing tab), only while the game window is in front.
-- **Stop when the tool is about to break:** optionally watches the durability bar of a hotbar slot (set the slot and the game's GUI scale) and stops the Clicker when the bar turns red (about 10 % left or less).
+- **Stop when the tool is about to break:** optionally watches the durability bar of the tool in your hand (or of a fixed hotbar slot; set the game's GUI scale) and stops the Clicker when the bar turns red (about 10 % left or less).
+- All Clicker options are remembered between sessions.
+
+## Updates
+
+In the fishing tab, the **⚙** button opens the settings, where **Check for updates** looks for a newer release on GitHub and, if you accept, replaces `MinecraftGadgets.exe` and restarts it. Your settings are kept.
 
 ## Requirements
 
@@ -54,6 +59,7 @@ Run `MinecraftGadgets.exe` (from Releases) or `python diners.py`. Fishing: stand
 |---|---|
 | `diners.py` | Main window with the tabs, dashboard, chat parser and the start/stop button |
 | `clicker.py` | Clicker tab and its click loop |
+| `actualitza.py` | Update check and install from the latest GitHub release |
 | `pesca.py` | Capture, bobber detection, reeling and anti-AFK actions |
 | `logo.py` | Draws the icon |
 | `build.ps1` | Builds the single-file executable |

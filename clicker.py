@@ -37,7 +37,7 @@ AJUDA = """Com funciona el Clicker
 • Per canviar una tecla, prem el seu botó i després la tecla o el botó del ratolí nou (Esc cancel·la).
 • «Com clica»: «Clics» fa clics repetits; «Mantingut (minar)» deixa el botó (o la tecla) premut tota l'estona, com per minar, i el deixa anar en aturar. Combinat amb «Parar si l'eina es trenca», deixa de minar abans que el pic es trenqui.
 • «Moure la càmera»: cada 30-60 s fa un cercle petit amb la càmera i la deixa on era, perquè el servidor no et vegi AFK (el rang és el de «Cercle de càmera» als ajustos de Pesca). Només ho fa amb el joc al davant, i durant ~1 s va amb el ratolí.
-• «Parar si l'eina es trenca»: mira la barra de durabilitat de l'eina a la barra d'objectes del joc i para el clicker quan és ben vermella (queda ~10 % o menys, la barra ja és d'1-2 píxels). Indica la casella (1-9) on tens l'eina i l'«Escala de la interfície» del joc (Opcions > Vídeo). Cal que la finestra del joc no estigui minimitzada i que no hi hagi cap menú obert.
+• «Parar si l'eina es trenca»: mira la barra de durabilitat de l'eina a la barra d'objectes del joc i para el clicker quan és ben vermella (queda ~10 % o menys, la barra ja és d'1-2 píxels). La casella és «auto» (la que tens a la mà, per defecte) o un número 1-9 si vols vigilar-ne una de fixa; també cal l'«Escala de la interfície» del joc (Opcions > Vídeo). Cal que la finestra del joc no estigui minimitzada i que no hi hagi cap menú obert.
 • STOP l'atura de seguida.
 
 Alguns servidors no permeten els autoclickers: comprova'n les normes."""
@@ -45,7 +45,7 @@ Alguns servidors no permeten els autoclickers: comprova'n les normes."""
 
 # els ajustos de Pesca i del Clicker es desen junts (el Clicker, sota la clau «CLICKER»)
 CONFIG = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "MinecraftGadgets", "config.json")
-DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on", "durab", "casella", "escala", "mantingut", "camera")
+DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on", "durab", "fixa", "escala", "mantingut", "camera")
 
 
 def llegeix_config():
@@ -62,13 +62,32 @@ def escriu_config(dades):
         json.dump(dades, f)
 
 
+def casella_triada(img, escala):
+    """Casella (1-9) que el joc té seleccionada a la barra d'objectes, o 0 si no la troba.
+
+    El marc de selecció és blanc pur (255) just a l'esquerra de la casella; la vora de les altres
+    caselles és grisa (~230).
+    """
+    w, h = img.size
+    y = h - 11 * escala
+    for i in range(9):
+        x = w // 2 + (-91 + 20 * i) * escala - escala
+        if min(img.getpixel((x, y))) >= 245:
+            return i + 1
+    return 0
+
+
 def eina_trencant(img, casella, escala):
     """Cert si la barra de durabilitat de la casella de la barra d'objectes (1-9) és vermella.
+    Casella 0 = la que el joc té a la mà (casella_triada).
 
     Geometria de la GUI de Minecraft (escala = «Escala de la interfície»): la barra té 13x2 píxels
     de GUI, sota l'objecte; el color va del verd (nou) al vermell (a punt de trencar-se).
     Mira el primer píxel de la barra: vermell (tirant a roig, no taronja) vol dir que queda ~10 % o menys.
     """
+    casella = casella or casella_triada(img, escala)
+    if not casella:
+        return False
     w, h = img.size
     x = w // 2 + (-91 + 3 + 20 * (casella - 1) + 2) * escala + escala // 2
     r, g, b = img.getpixel((x, h - 6 * escala + escala // 2))
@@ -106,7 +125,7 @@ class Clicker:
         self.prox_camera = 0.0
         self.premut = None         # la via amb què està premut ara ("msg" o "real")
         self.durab = False         # parar si la barra de durabilitat de l'eina és vermella
-        self.casella = 1           # casella de la barra d'objectes on és l'eina (1-9)
+        self.fixa = 0              # casella de la barra d'objectes on és l'eina (1-9); 0 = la que tens a la mà
         self.escala = 2            # «Escala de la interfície» del joc
         self.error = ""
         self.vigila = True         # fals mentre es tria una tecla nova a la finestra
@@ -137,8 +156,8 @@ class Clicker:
                 self.mantingut = d["mantingut"]
             if isinstance(d.get("durab"), bool):
                 self.durab = d["durab"]
-            if isinstance(d.get("casella"), int) and 1 <= d["casella"] <= 9:
-                self.casella = d["casella"]
+            if isinstance(d.get("fixa"), int) and 0 <= d["fixa"] <= 9:
+                self.fixa = d["fixa"]
             if isinstance(d.get("escala"), int) and 1 <= d["escala"] <= 8:
                 self.escala = d["escala"]
             if isinstance(d.get("cps"), (int, float)):
@@ -179,7 +198,7 @@ class Clicker:
         if user32.IsIconic(hwnd):
             return False
         try:
-            return eina_trencant(pesca.capturar(hwnd), self.casella, self.escala)
+            return eina_trencant(pesca.capturar(hwnd), self.fixa, self.escala)
         except (OSError, IndexError):
             return False
 
@@ -364,7 +383,7 @@ class Pestanya:
             pare, ((False, "No"), (True, "Sí")), c.durab, lambda v: self.posa("durab", v)))
         self.l_eina = tk.Label(f, text="Casella · escala GUI", anchor="w", **TEXT)
         self.f_eina = tk.Frame(f, bg=FONS)
-        self.casella = tk.Entry(self.f_eina, **{**CAMP, "width": 3})
+        self.casella = tk.Entry(self.f_eina, **{**CAMP, "width": 5})
         self.escala = tk.Entry(self.f_eina, **{**CAMP, "width": 3})
         self.casella.pack(side="left", padx=(0, 4))
         self.escala.pack(side="left")
@@ -407,17 +426,21 @@ class Pestanya:
             self.c.limit = max(int(self.limit.get()), 0)
         except ValueError:
             pass
-        for camp, nom, maxim in ((self.casella, "casella", 9), (self.escala, "escala", 8)):
-            try:
-                setattr(self.c, nom, min(max(int(camp.get()), 1), maxim))
-            except ValueError:
-                pass
+        text = self.casella.get().strip().lower()
+        try:
+            self.c.fixa = 0 if text in ("", "auto") else min(max(int(text), 0), 9)   # 0 = auto
+        except ValueError:
+            pass
+        try:
+            self.c.escala = min(max(int(self.escala.get()), 1), 8)
+        except ValueError:
+            pass
         self.c.desa_config()
 
     def mostra_camps(self):
         """En sortir del camp, hi deixa el valor que es fa servir de veritat."""
         for camp, valor in ((self.cps, f"{self.c.cps:g}"), (self.limit, str(self.c.limit)),
-                            (self.casella, str(self.c.casella)), (self.escala, str(self.c.escala))):
+                            (self.casella, str(self.c.fixa or "auto")), (self.escala, str(self.c.escala))):
             camp.delete(0, "end")
             camp.insert(0, valor)
 

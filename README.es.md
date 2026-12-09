@@ -6,7 +6,7 @@
 
 <p align="center">Pequeñas herramientas para Minecraft Java en Windows: un ayudante de pesca AFK con panel de ganancias y un autoclicker.<br>Todo en una sola ventana con dos pestañas.</p>
 
-<p align="center"><img src="docs/tauler.png" width="360" alt="Pestaña Pesca"> <img src="docs/clicker.png" width="360" alt="Pestaña Clicker"></p>
+<p align="center"><img src="docs/tauler.png" width="260" alt="Pestaña Pesca"> <img src="docs/clicker.png" width="260" alt="Pestaña Clicker"> <img src="docs/ajustos.png" width="260" alt="Ajustes"></p>
 
 ## Pestaña Pesca
 
@@ -23,6 +23,14 @@
 - **Clics por segundo** (1-100), **detener tras N clics** (0 = sin límite), contador de clics, clics por segundo en directo y botones **STOP** y **Ayuda**.
 - **Qué clica:** botón izquierdo, central o derecho del ratón, o una tecla del teclado.
 - **Dónde clica:** *en todas partes* (un clic real donde está el cursor, en cualquier ventana) o *solo en el juego* (enviado a la ventana de Minecraft en segundo plano, sin tocar el ratón).
+- **Cómo clica:** clics repetidos, o *mantenido* (deja el botón o la tecla pulsados todo el rato, para minar, y los suelta al detenerse).
+- **Mover la cámara (anti-AFK):** opcionalmente hace un pequeño círculo de cámara cada 30-60 s (el mismo rango que la pestaña de pesca), solo con la ventana del juego delante.
+- **Parar cuando la herramienta está a punto de romperse:** opcionalmente vigila la barra de durabilidad de la herramienta que tienes en la mano (o de una casilla fija; hay que indicar la escala de la interfaz del juego) y detiene el Clicker cuando la barra está roja (queda un 10 % o menos).
+- Todas las opciones del Clicker se recuerdan entre sesiones.
+
+## Actualizaciones
+
+En la pestaña de pesca, el botón **⚙** abre los ajustes, donde **Buscar actualizaciones** busca una release más nueva en GitHub y, si lo aceptas, sustituye `MinecraftGadgets.exe` y lo vuelve a iniciar. Los ajustes se conservan.
 
 ## Requisitos
 

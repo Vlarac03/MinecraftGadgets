@@ -23,7 +23,9 @@ import threading
 import time
 import tkinter as tk
 import webbrowser
+from tkinter import messagebox
 
+import actualitza
 import pesca
 from clicker import BOTO, CAMP, CONFIG, Pestanya, escriu_config, llegeix_config
 
@@ -148,6 +150,7 @@ class App:
         self.parar = threading.Event()
         self.msg_pesca = "Pesca automàtica aturada."
 
+        actualitza.neteja()              # l'exe antic d'una actualització
         carrega_config()                 # abans de fer els ajustos, que mostren els valors desats
         arrel = tk.Tk()
         arrel.title("Minecraft Gadgets")
@@ -288,8 +291,58 @@ class App:
             for v in actius.values():
                 v.set(True)
             espera.set(True)
+        # actualització de l'exe des de GitHub (els fils només deixen el resultat a «res»: Tk va al fil principal)
+        tk.Frame(w, bg="#333", height=1).grid(row=6, column=0, columnspan=5, sticky="ew", pady=(12, 8))
+        tk.Label(w, text=f"Versió {actualitza.VERSION}", **text).grid(row=7, column=0, sticky="w")
+        boto_act = tk.Button(w, text="Cerca actualitzacions", **BOTO)
+        boto_act.grid(row=7, column=1, columnspan=4, sticky="e")
+        estat_act = tk.Label(w, text="", anchor="w", justify="left", wraplength=330, bg=fons, fg="#8b8b8b",
+                             font=("Segoe UI", 8))
+        estat_act.grid(row=8, column=0, columnspan=5, sticky="w", pady=(4, 0))
+        res = []
+
+        def fil(feina, *args):
+            try:
+                res.append(("ok", feina(*args)))
+            except Exception as e:
+                res.append(("error", str(e) if isinstance(e, ValueError) else "No hi ha connexió amb GitHub."))
+
+        def espera(quan_acaba):
+            if not res:
+                w.after(200, lambda: espera(quan_acaba))
+                return
+            quan_acaba(*res.pop())
+
+        def cerca():
+            boto_act.config(state="disabled")
+            estat_act.config(text="Cercant…", fg="#8b8b8b")
+            threading.Thread(target=fil, args=(actualitza.versio_nova,), daemon=True).start()
+            espera(trobada)
+
+        def trobada(tipus, nova):
+            boto_act.config(state="normal")
+            if tipus == "error":
+                estat_act.config(text=nova, fg="#f85149")
+            elif nova is None:
+                estat_act.config(text=f"Ja tens l'última versió (v{actualitza.VERSION}).", fg="#7ee787")
+            elif messagebox.askyesno("Actualització", f"Hi ha la v{nova[0]} (tens la v{actualitza.VERSION}). "
+                                     "La poso ara? Els teus ajustos no es toquen.", parent=w):
+                boto_act.config(state="disabled")
+                estat_act.config(text=f"Baixant la v{nova[0]}…", fg="#8b8b8b")
+                threading.Thread(target=fil, args=(actualitza.instala, nova[1], nova[2]), daemon=True).start()
+                espera(instal_lada)
+            else:
+                estat_act.config(text=f"Hi ha la v{nova[0]} disponible.", fg="#8b8b8b")
+
+        def instal_lada(tipus, _):
+            if tipus == "ok":
+                w.winfo_toplevel().destroy()      # l'exe nou ja s'ha engegat
+            else:
+                boto_act.config(state="normal")
+                estat_act.config(text=_, fg="#f85149")
+        boto_act.config(command=cerca)
         baix = tk.Frame(w, bg=fons)
-        baix.grid(row=6, column=0, columnspan=5, sticky="ew", pady=(10, 0))
+        baix.grid(row=9, column=0, columnspan=5, sticky="ew", pady=(10, 0))
         tk.Button(baix, text="← Enrere", command=lambda: self.w.tkraise(), width=9, **BOTO).pack(side="left", padx=(0, 6))
         tk.Button(baix, text="Per defecte", command=defecte, width=11, **BOTO).pack(side="left")
         tk.Button(baix, text="Desa", command=desa, relief="flat", bg="#238636", activebackground="#2ea043",

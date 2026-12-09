@@ -6,7 +6,7 @@
 
 <p align="center">Eines petites per a Minecraft Java a Windows: un ajudant de pesca AFK amb tauler de guanys i un autoclicker.<br>Tot en una sola finestra amb dues pestanyes.</p>
 
-<p align="center"><img src="docs/tauler.png" width="360" alt="Pestanya Pesca"> <img src="docs/clicker.png" width="360" alt="Pestanya Clicker"></p>
+<p align="center"><img src="docs/tauler.png" width="260" alt="Pestanya Pesca"> <img src="docs/clicker.png" width="260" alt="Pestanya Clicker"> <img src="docs/ajustos.png" width="260" alt="Ajustos"></p>
 
 ## Pestanya Pesca
 
@@ -23,6 +23,14 @@
 - **Clics per segon** (1-100), **aturar després de N clics** (0 = sense límit), comptador de clics, clics per segon en directe i botons **STOP** i **Ajuda**.
 - **Què clica:** botó esquerre, del mig o dret del ratolí, o una tecla del teclat.
 - **On clica:** *a tot arreu* (un clic de veritat on hi ha el cursor, a qualsevol finestra) o *només al joc* (enviat a la finestra de Minecraft en segon pla, sense tocar el ratolí).
+- **Com clica:** clics repetits, o *mantingut* (deixa el botó o la tecla premuts tota l'estona, per minar, i els deixa anar en aturar).
+- **Moure la càmera (anti-AFK):** opcionalment fa un petit cercle de càmera cada 30-60 s (el mateix rang que la pestanya de pesca), només amb la finestra del joc al davant.
+- **Parar quan l'eina és a punt de trencar-se:** opcionalment vigila la barra de durabilitat de l'eina que tens a la mà (o d'una casella fixa; cal indicar l'escala de la interfície del joc) i atura el Clicker quan la barra és vermella (queda un 10 % o menys).
+- Totes les opcions del Clicker es recorden entre sessions.
+
+## Actualitzacions
+
+A la pestanya de pesca, el botó **⚙** obre els ajustos, on **Cerca actualitzacions** busca una release més nova a GitHub i, si ho acceptes, substitueix `MinecraftGadgets.exe` i el torna a engegar. Els ajustos es conserven.
 
 ## Requisits
 
