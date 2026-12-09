@@ -23,6 +23,8 @@
 - **Clicks per second** (1–100), **stop after N clicks** (0 = no limit), click counter, live clicks per second, **STOP** and **Help** buttons.
 - **What to click:** left, middle or right mouse button, or a keyboard key.
 - **Where to click:** *everywhere* (a real click at the cursor, any window) or *game only* (sent to the Minecraft window in the background, without touching the mouse).
+- **How to click:** repeated clicks, or *held* (keeps the button or key pressed the whole time, for mining, and releases it when stopped).
+- **Move the camera (anti-AFK):** optionally makes a small camera circle every 30–60 s (same range as the fishing tab), only while the game window is in front.
 - **Stop when the tool is about to break:** optionally watches the durability bar of a hotbar slot (set the slot and the game's GUI scale) and stops the Clicker when the bar turns red (about 10 % left or less).
 
 ## Requirements
