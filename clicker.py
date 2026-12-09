@@ -35,7 +35,7 @@ AJUDA = """Com funciona el Clicker
 • On clica: «a tot arreu» és un clic de veritat on hi ha el cursor, a qualsevol finestra. «Només al joc» clica dins de Minecraft encara que tinguis una altra finestra al davant, sense tocar el ratolí (cal F3 + P al joc i que la finestra no estigui minimitzada).
 • Què clica: botó esquerre, del mig o dret del ratolí, o una tecla del teclat.
 • Per canviar una tecla, prem el seu botó i després la tecla o el botó del ratolí nou (Esc cancel·la).
-• «Com clica»: «Clics» fa clics repetits; «Mantingut (minar)» deixa el botó (o la tecla) premut tota l'estona, com per minar, i el deixa anar en aturar. Combinat amb «Parar si l'eina es trenca», deixa de minar abans que el pic es trenqui.
+• «Com clica»: «Clics» fa clics repetits; «Mantingut (minar)» deixa el botó (o la tecla) premut tota l'estona, com per minar, i el deixa anar en aturar. En mode «Toggle», a més, el deixa anar i el torna a prémer cada minut per si el joc l'ha perdut. Combinat amb «Parar si l'eina es trenca», deixa de minar abans que el pic es trenqui.
 • «Moure la càmera»: cada 30-60 s fa un cercle petit amb la càmera i la deixa on era, perquè el servidor no et vegi AFK (el rang és el de «Cercle de càmera» als ajustos de Pesca). Només ho fa amb el joc al davant, i durant ~1 s va amb el ratolí.
 • «Parar si l'eina es trenca»: mira la barra de durabilitat de l'eina a la barra d'objectes del joc i para el clicker quan és ben vermella (queda ~10 % o menys, la barra ja és d'1-2 píxels). La casella és «auto» (la que tens a la mà, per defecte) o un número 1-9 si vols vigilar-ne una de fixa; també cal l'«Escala de la interfície» del joc (Opcions > Vídeo). Si no pot veure l'eina (joc minimitzat, menú obert, HUD amagada o escala mal posada), també para i diu què fer: mai pica sense protecció.
 • STOP l'atura de seguida.
@@ -61,6 +61,8 @@ def escriu_config(dades):
     with open(CONFIG, "w", encoding="utf-8") as f:
         json.dump(dades, f)
 
+
+REFER = 60  # s: en Toggle amb «Mantingut», cada quant es deixa anar i es torna a prémer
 
 RATOLI = {0x01: "Clic esq.", 0x02: "Clic dret", 0x04: "Clic mig", 0x05: "Ratolí 4", 0x06: "Ratolí 5"}
 
@@ -96,6 +98,7 @@ class Clicker:
         self.motiu = ""            # per què no es veu l'eina, i què fer
         self.premut = None         # la via amb què està premut ara ("msg" o "real")
         self.reprem = 0.0          # quan toca repetir la pulsació mantinguda
+        self.refer = 0.0           # quan toca deixar-la anar i tornar a prémer (Toggle)
         self.durab = False         # parar si la barra de durabilitat de l'eina és vermella
         self.fixa = 0              # casella de la barra d'objectes on és l'eina (1-9); 0 = la que tens a la mà
         self.escala = 2            # «Escala de la interfície» del joc
@@ -187,6 +190,14 @@ class Clicker:
             self.deixa()          # ha canviat la manera de prémer: puja per la d'abans
         # un clic real repetit només amb el joc al davant: en una altra finestra hi faria clics
         if not self.premut or ara >= self.reprem and (via == "msg" or davant):
+            if not self.premut:
+                self.refer = ara + REFER
+            elif self.mode == "commutar" and ara >= self.refer:
+                # de tant en tant, deixar anar i tornar a prémer: si el joc s'ha quedat encallat amb
+                # el botó «premut» (p. ex. després d'un menú), repetir la pulsació no n'hi ha prou
+                self.deixa()
+                time.sleep(0.1)
+                self.refer = ara + REFER
             self.premut = self.prem(True, via)
             self.reprem = ara + 0.5
 
