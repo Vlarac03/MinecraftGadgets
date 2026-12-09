@@ -29,6 +29,10 @@
 - **Parar quan l'eina és a punt de trencar-se:** opcionalment vigila la barra de durabilitat de l'eina que tens a la mà (o d'una casella fixa; cal indicar l'escala de la interfície del joc) i atura el Clicker quan la barra és vermella (queda un 10 % o menys). També s'atura, i diu què cal arreglar, si no pot veure l'eina (joc minimitzat, un menú obert, HUD amagada o escala mal posada).
 - Totes les opcions del Clicker es recorden entre sessions.
 
+## Registre
+
+L'app apunta el que fa (engegades, aturades i per què, canvis de la finestra del joc, errors) a `%APPDATA%\MinecraftGadgets\registre.log`. Amb **Copiar registre** i **Desar** (a l'escriptori), a dalt de la finestra, és fàcil adjuntar-lo quan alguna cosa falla. El xat no es desa.
+
 ## Actualitzacions
 
 A la pestanya de pesca, el botó **⚙** obre els ajustos, on **Cerca actualitzacions** busca una release més nova a GitHub i, si ho acceptes, substitueix `MinecraftGadgets.exe` i el torna a engegar. Els ajustos es conserven.

@@ -27,6 +27,7 @@ from tkinter import messagebox
 
 import actualitza
 import pesca
+import registre
 from clicker import BOTO, CAMP, CONFIG, Pestanya, escriu_config, llegeix_config
 
 # el servidor posa icones (caràcters privats) abans del text i abans del $
@@ -152,10 +153,12 @@ class App:
         self.parar = threading.Event()
         self.msg_pesca = "Pesca automàtica aturada."
 
+        registre.obre(actualitza.VERSION)
         actualitza.neteja()              # l'exe antic d'una actualització
         carrega_config()                 # abans de fer els ajustos, que mostren els valors desats
         arrel = tk.Tk()
         arrel.title("Minecraft Gadgets")
+        arrel.report_callback_exception = lambda *e: registre.log.error("ERROR a la finestra", exc_info=e)
         # a l'exe, els fitxers afegits són a la carpeta temporal _MEIPASS
         icona = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "icona.ico")
         if os.path.exists(icona):
@@ -169,7 +172,8 @@ class App:
         self.ajustos = self.fer_ajustos(arrel)
         self.ajustos.grid(row=1, column=0, sticky="nsew")   # a la casella de Pesca, a sota
         pestanyes = tk.Frame(arrel, bg="#1e1e1e")
-        pestanyes.grid(row=0, column=0, sticky="w", pady=(0, 10))
+        pestanyes.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        self.botons_registre(arrel, pestanyes)
         botons_p = {}
 
         def mostra(nom):
@@ -233,6 +237,40 @@ class App:
         self.obrir(final=True)
         self.actualitza()
         self.w.mainloop()
+
+    def botons_registre(self, arrel, pare):
+        """Copiar o desar el registre amb un clic, per poder-lo passar quan alguna cosa falla."""
+        def estat():
+            c = self.clicker
+            registre.log.info("Estat ara: %s · %s · %s · %s", "clicant" if c.clicant else "aturat",
+                              c.error or "sense avís", self.msg_pesca, c.ajustos())
+
+        def fet(boto, text, abans):
+            boto.config(text=text)
+            boto.after(2000, lambda: boto.config(text=abans))
+
+        def copia():
+            estat()
+            arrel.clipboard_clear()
+            arrel.clipboard_append(registre.text(300))
+            arrel.update()
+            fet(b_copia, "✔ Copiat", "📋 Copiar registre")
+
+        def desa():
+            estat()
+            desti = os.path.join(os.path.expanduser("~"), "Desktop", "MinecraftGadgets-registre.txt")
+            try:
+                with open(desti, "w", encoding="utf-8") as f:
+                    f.write(registre.text(100_000))
+                fet(b_desa, "✔ A l'escriptori", "💾 Desar")
+            except OSError:
+                fet(b_desa, "✘ No s'ha pogut", "💾 Desar")
+
+        estil = {**BOTO, "font": ("Segoe UI", 9), "bd": 0, "takefocus": 0}
+        b_desa = tk.Button(pare, text="💾 Desar", command=desa, **estil)
+        b_desa.pack(side="right")
+        b_copia = tk.Button(pare, text="📋 Copiar registre", command=copia, **estil)
+        b_copia.pack(side="right", padx=(0, 4))
 
     def reinicia(self):
         self.c.reinicia()
@@ -366,10 +404,12 @@ class App:
     def pesca(self):
         """Activa o atura la pesca automàtica (en un fil, perquè la finestra no es bloquegi)."""
         if self.fil and self.fil.is_alive():
+            registre.log.info("Pesca: atura (botó)")
             self.parar.set()             # el fil recull la canya i s'acaba sol
         else:
             self.parar = threading.Event()
             pesca.ESCALA = self.clicker.escala
+            registre.log.info("Pesca: activa (botó) · protegir canya %s", pesca.PROTEGIR)
             self.fil = threading.Thread(target=self.fil_pesca, daemon=True)
             self.fil.start()
         self.pinta()
@@ -381,9 +421,11 @@ class App:
         except SystemExit as e:          # pesca.py s'atura amb un missatge (no troba el joc, el suro...)
             self.avis(str(e))
         except Exception as e:
+            registre.log.exception("ERROR a la pesca")
             self.avis(f"Error a la pesca: {e}")
 
     def avis(self, text):
+        registre.log.info("Pesca: %s", text)
         self.msg_pesca = text            # des del fil: només el desem, el pinta() el mostra
 
     def obrir(self, final):

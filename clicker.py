@@ -20,6 +20,7 @@ from tkinter import messagebox
 
 import pesca
 from pesca import barra_objectes, casella_triada, eina_trencant, user32  # noqa: F401
+from registre import CARPETA, log
 
 # què clicar -> (baixa, puja) de mouse_event; "tecla" fa servir keybd_event
 BOTONS = {"esquerre": (0x0002, 0x0004), "mig": (0x0020, 0x0040), "dret": (0x0008, 0x0010)}
@@ -44,7 +45,7 @@ Alguns servidors no permeten els autoclickers: comprova'n les normes."""
 
 
 # els ajustos de Pesca i del Clicker es desen junts (el Clicker, sota la clau «CLICKER»)
-CONFIG = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "MinecraftGadgets", "config.json")
+CONFIG = os.path.join(CARPETA, "config.json")
 DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on", "durab", "fixa", "escala", "mantingut", "camera")
 
 
@@ -78,6 +79,17 @@ def nom_tecla(vk):
     return f"0x{vk:02X}"
 
 
+class CursorInfo(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint32), ("flags", ctypes.c_uint32), ("hCursor", ctypes.c_void_p),
+                ("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+def cursor_visible():
+    """Amb el joc al davant, el cursor només es veu si hi ha un menú, l'inventari o el xat obert."""
+    info = CursorInfo(cbSize=ctypes.sizeof(CursorInfo))
+    return bool(user32.GetCursorInfo(ctypes.byref(info)) and info.flags & 1)
+
+
 class Clicker:
     """El fil que vigila la tecla i clica. La finestra només en canvia els ajustos."""
 
@@ -109,6 +121,8 @@ class Clicker:
         self.clicant = False
         self.clics = 0
         self.recents = collections.deque()  # moments dels clics de l'últim segon
+        self.joc = ""              # on és el joc, per al registre
+        self.eina_abans = None     # l'última mirada a l'eina, per al registre
         atexit.register(self.deixa)  # que no es quedi el botó premut en tancar l'app
         threading.Thread(target=self.fil, daemon=True).start()
 
@@ -142,9 +156,12 @@ class Clicker:
         except (TypeError, ValueError):
             pass
 
+    def ajustos(self):
+        return {nom: getattr(self, nom) for nom in DESABLES}
+
     def desa_config(self):
         try:
-            escriu_config({**llegeix_config(), "CLICKER": {nom: getattr(self, nom) for nom in DESABLES}})
+            escriu_config({**llegeix_config(), "CLICKER": self.ajustos()})
         except OSError:
             pass                   # no es pot escriure: els ajustos valen aquesta sessió
 
@@ -155,16 +172,39 @@ class Clicker:
                 self.hwnd, _ = pesca.finestra_minecraft()
             except SystemExit as e:   # no troba el joc
                 self.error = str(e)
+                log.info("Clicker NO engegat: %s", e)
                 return
         self.clics = 0
         self.cec = 0
         self.vista = 0
         self.recents.clear()
         self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
+        self.joc, self.eina_abans = "", None
+        log.info("Clicker ENGEGAT %s", self.ajustos())
         self.clicant = True
 
-    def atura(self):
-        self.clicant = False
+    def atura(self, motiu="botó STOP"):
+        """motiu: per què s'atura, per al registre."""
+        if self.clicant:
+            self.clicant = False
+            log.info("Clicker ATURAT: %s (%d clics)", motiu, self.clics)
+
+    def mira_joc(self):
+        """Anota al registre quan el joc passa al davant o al darrere, es minimitza o obre un menú."""
+        try:
+            hwnd, _ = pesca.finestra_minecraft()
+        except SystemExit:
+            joc = "no trobat"
+        else:
+            if user32.IsIconic(hwnd):
+                joc = "minimitzat"
+            elif user32.GetForegroundWindow() != hwnd:
+                joc = "al darrere"
+            else:
+                joc = "al davant, amb menú, inventari o xat obert" if cursor_visible() else "al davant"
+        if joc != self.joc:
+            self.joc = joc
+            log.info("Joc %s", joc)
 
     def mira_eina(self):
         """Durabilitat de l'eina del joc (pesca.mira_eina); desa la casella vigilada i el motiu."""
@@ -192,9 +232,11 @@ class Clicker:
         if not self.premut or ara >= self.reprem and (via == "msg" or davant):
             if not self.premut:
                 self.refer = ara + REFER
+                log.info("Premut amb %s", "un missatge al joc" if via == "msg" else "un clic de veritat")
             elif self.mode == "commutar" and ara >= self.refer:
                 # de tant en tant, deixar anar i tornar a prémer: si el joc s'ha quedat encallat amb
                 # el botó «premut» (p. ex. després d'un menú), repetir la pulsació no n'hi ha prou
+                log.info("Deixa anar i torna a prémer")
                 self.deixa()
                 time.sleep(0.1)
                 self.refer = ara + REFER
@@ -208,6 +250,7 @@ class Clicker:
         except SystemExit:
             return
         if user32.GetForegroundWindow() == hwnd:
+            log.info("Cercle de càmera")
             pesca.cercle()
 
     def per_segon(self):
@@ -253,6 +296,7 @@ class Clicker:
         ctypes.windll.winmm.timeBeginPeriod(1)  # sleep() precís de 1 ms (si no, uns 15 ms)
         abans = False
         proper = 0.0
+        mirat_joc = 0.0
         premudes = None
         mirat = 0.0
         while True:
@@ -277,25 +321,32 @@ class Clicker:
             if prem != abans:
                 if self.mode == "commutar":
                     if prem:
-                        self.atura() if self.clicant else self.engega()
+                        self.atura("tecla d'activació") if self.clicant else self.engega()
                 elif prem:
                     self.engega()
                 else:
-                    self.atura()
+                    self.atura("tecla d'activació deixada anar")
                 abans = prem
                 proper = time.perf_counter()
             ara = time.perf_counter()
             if self.clicant and self.durab and ara - mirat >= 0.5:
                 mirat = ara
                 vermella = self.mira_eina()
+                if (vermella, self.vista) != self.eina_abans:
+                    self.eina_abans = (vermella, self.vista)
+                    log.info("Eina: %s (casella %d)",
+                             {None: "no la veig", False: "bé", True: "VERMELLA"}[vermella], self.vista)
                 self.cec = self.cec + 1 if vermella is None else 0
                 if vermella:
-                    self.atura()
                     self.error = "Aturat: l'eina és a punt de trencar-se (la barra de durabilitat és vermella)."
+                    self.atura(self.error)
                 # sense haver-la vist mai no comença; si la perd, espera 5 s (un menú que s'obre i es tanca)
                 elif vermella is None and (self.cec >= 10 or not self.vista):
-                    self.atura()
                     self.error = "Aturat per no trencar l'eina: no la veig. " + self.motiu
+                    self.atura(self.error)
+            if self.clicant and ara - mirat_joc >= 0.5:
+                mirat_joc = ara
+                self.mira_joc()
             if self.clicant and self.camera and time.time() >= self.prox_camera:
                 self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
                 self.mou_camera()
@@ -310,7 +361,7 @@ class Clicker:
                 self.recents.append(ara)
                 proper = max(proper + interval, ara)  # si va tard, no fa ràfegues per recuperar
                 if self.limit and self.clics >= self.limit:
-                    self.atura()
+                    self.atura("límit de clics")
             time.sleep(0.001)
 
 
@@ -451,7 +502,7 @@ class Pestanya:
 
     def canvia(self, quina):
         """Espera la tecla nova (a qualsevol finestra; el fil del clicker la detecta)."""
-        self.c.atura()
+        self.c.atura("canvi de tecla")
         self.canviant = quina
         self.c.capta_ratoli = quina == "vk"   # la tecla que prem el clicker ha de ser del teclat
         self.c.capta = lambda vk: self.tecla_nova(quina, vk)

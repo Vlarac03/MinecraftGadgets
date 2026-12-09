@@ -29,6 +29,10 @@
 - **Stop when the tool is about to break:** optionally watches the durability bar of the tool in your hand (or of a fixed hotbar slot; set the game's GUI scale) and stops the Clicker when the bar turns red (about 10 % left or less). It also stops, and says what to fix, if it cannot see the tool (game minimised, a menu open, HUD hidden or wrong GUI scale).
 - All Clicker options are remembered between sessions.
 
+## Log
+
+The app records what it does (starts, stops and why, game window changes, errors) in `%APPDATA%\MinecraftGadgets\registre.log`. **Copy log** and **Save** (to the desktop), at the top of the window, make it easy to attach to a bug report. Chat messages are not recorded.
+
 ## Updates
 
 In the fishing tab, the **⚙** button opens the settings, where **Check for updates** looks for a newer release on GitHub and, if you accept, replaces `MinecraftGadgets.exe` and restarts it. Your settings are kept.
@@ -61,6 +65,7 @@ Run `MinecraftGadgets.exe` (from Releases) or `python diners.py`. Fishing: stand
 | `diners.py` | Main window with the tabs, dashboard, chat parser and the start/stop button |
 | `clicker.py` | Clicker tab and its click loop |
 | `actualitza.py` | Update check and install from the latest GitHub release |
+| `registre.py` | Log of what the app does, to find out why something stopped |
 | `pesca.py` | Capture, bobber detection, reeling and anti-AFK actions |
 | `logo.py` | Draws the icon |
 | `build.ps1` | Builds the single-file executable |

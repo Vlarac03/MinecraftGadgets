@@ -29,6 +29,10 @@
 - **Parar cuando la herramienta está a punto de romperse:** opcionalmente vigila la barra de durabilidad de la herramienta que tienes en la mano (o de una casilla fija; hay que indicar la escala de la interfaz del juego) y detiene el Clicker cuando la barra está roja (queda un 10 % o menos). También se detiene, y dice qué arreglar, si no puede ver la herramienta (juego minimizado, un menú abierto, HUD oculta o escala mal puesta).
 - Todas las opciones del Clicker se recuerdan entre sesiones.
 
+## Registro
+
+La app anota lo que hace (arranques, paradas y por qué, cambios de la ventana del juego, errores) en `%APPDATA%\MinecraftGadgets\registre.log`. Con **Copiar registre** y **Desar** (en el escritorio), arriba en la ventana, es fácil adjuntarlo cuando algo falla. El chat no se guarda.
+
 ## Actualizaciones
 
 En la pestaña de pesca, el botón **⚙** abre los ajustes, donde **Buscar actualizaciones** busca una release más nueva en GitHub y, si lo aceptas, sustituye `MinecraftGadgets.exe` y lo vuelve a iniciar. Los ajustes se conservan.
