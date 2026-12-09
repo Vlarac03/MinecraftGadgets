@@ -25,7 +25,7 @@ import tkinter as tk
 import webbrowser
 
 import pesca
-from clicker import BOTO, CAMP, Pestanya
+from clicker import BOTO, CAMP, CONFIG, Pestanya, escriu_config, llegeix_config
 
 # el servidor posa icones (caràcters privats) abans del text i abans del $
 PESCAT = re.compile(r"\[CHAT\].*?El jugador (\S+) ha pescado: (.+)")
@@ -33,7 +33,6 @@ VENUT = re.compile(r"\[CHAT\].*?Has vendido (\d+) pez/peces por\D*([\d.,]+)")
 USUARI = re.compile(r"Setting user: (\S+)")
 
 # rangs de temps de l'anti-AFK que es poden canviar a «⚙ Ajustos» (desats entre sessions)
-CONFIG = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "MinecraftGadgets", "config.json")
 RANGS = [("CAMERA", "Cercle de càmera", "s", 1), ("PAS", "Pas A/D", "min", 60), ("VENDA", "Venda (/pesca sellall)", "min", 60)]
 
 
@@ -57,10 +56,8 @@ def carrega_config():
 
 
 def desa_config():
-    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-    with open(CONFIG, "w", encoding="utf-8") as f:
-        json.dump({**{nom: list(getattr(pesca, nom)) for nom, *_ in RANGS},
-                   "ACTIU": pesca.ACTIU, "ESPERA": pesca.INACTIU > 0}, f)
+    escriu_config({**llegeix_config(), **{nom: list(getattr(pesca, nom)) for nom, *_ in RANGS},
+                   "ACTIU": pesca.ACTIU, "ESPERA": pesca.INACTIU > 0})
 
 
 def diners(text):

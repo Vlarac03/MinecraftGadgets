@@ -7,6 +7,8 @@ Prova sense finestra:  python clicker.py prova
 """
 import collections
 import ctypes
+import json
+import os
 import sys
 import threading
 import time
@@ -34,6 +36,25 @@ AJUDA = """Com funciona el Clicker
 • STOP l'atura de seguida.
 
 Alguns servidors no permeten els autoclickers: comprova'n les normes."""
+
+
+# els ajustos de Pesca i del Clicker es desen junts (el Clicker, sota la clau «CLICKER»)
+CONFIG = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "MinecraftGadgets", "config.json")
+DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on")
+
+
+def llegeix_config():
+    try:
+        with open(CONFIG, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}                  # sense fitxer o espatllat: valors per defecte
+
+
+def escriu_config(dades):
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    with open(CONFIG, "w", encoding="utf-8") as f:
+        json.dump(dades, f)
 
 
 RATOLI = {0x01: "Clic esq.", 0x02: "Clic dret", 0x04: "Clic mig", 0x05: "Ratolí 4", 0x06: "Ratolí 5"}
@@ -70,6 +91,32 @@ class Clicker:
         self.clics = 0
         self.recents = collections.deque()  # moments dels clics de l'últim segon
         threading.Thread(target=self.fil, daemon=True).start()
+
+    def carrega(self):
+        """Posa els ajustos desats; el que no és vàlid es queda amb el valor per defecte."""
+        d = llegeix_config().get("CLICKER")
+        if not isinstance(d, dict):
+            return
+        try:
+            for nom, valors in (("mode", ("mantenir", "commutar")), ("boto", tuple(BOTONS) + ("tecla",)),
+                                ("on", ("tot", "joc"))):
+                if d.get(nom) in valors:
+                    setattr(self, nom, d[nom])
+            for nom in ("vk", "vk_clic"):
+                if isinstance(d.get(nom), int) and 2 <= d[nom] < 0xFF:
+                    setattr(self, nom, d[nom])
+            if isinstance(d.get("cps"), (int, float)):
+                self.cps = min(max(float(d["cps"]), 1), 100)
+            if isinstance(d.get("limit"), int):
+                self.limit = max(d["limit"], 0)
+        except (TypeError, ValueError):
+            pass
+
+    def desa_config(self):
+        try:
+            escriu_config({**llegeix_config(), "CLICKER": {nom: getattr(self, nom) for nom in DESABLES}})
+        except OSError:
+            pass                   # no es pot escriure: els ajustos valen aquesta sessió
 
     def engega(self):
         self.error = ""
@@ -199,6 +246,7 @@ class Pestanya:
 
     def __init__(self, pare):
         self.c = c = Clicker()
+        c.carrega()
         self.canviant = None       # "vk" o "vk_clic" mentre s'espera la tecla nova
         self.f = f = tk.Frame(pare, bg=FONS)
         f.columnconfigure(1, weight=1)
@@ -212,21 +260,20 @@ class Pestanya:
         self.b_vk = self.fila(4, "Tecla d'activació",
                               lambda pare: tk.Button(pare, command=lambda: self.canvia("vk"), padx=10, **BOTO))
         self.fila(5, "Mode", lambda pare: Opcions(pare, (("mantenir", "Mantenir"), ("commutar", "Toggle")),
-                                                    c.mode, lambda v: setattr(c, "mode", v)))
+                                                    c.mode, lambda v: self.posa("mode", v)))
         self.cps = self.fila(6, "Clics per segon", lambda pare: tk.Entry(pare, **CAMP))
         self.limit = self.fila(7, "Aturar a (0 = mai)", lambda pare: tk.Entry(pare, **CAMP))
-        self.cps.insert(0, "10")
-        self.limit.insert(0, "0")
+        self.mostra_camps()
         for camp in (self.cps, self.limit):
             camp.bind("<KeyRelease>", lambda _: self.desa())
             camp.bind("<FocusOut>", lambda _: self.mostra_camps())
         self.fila(8, "Què clica", lambda pare: Opcions(
             pare, (("esquerre", "Esquerre"), ("mig", "Mig"), ("dret", "Dret"), ("tecla", "Tecla")),
-            c.boto, lambda v: setattr(c, "boto", v)))
+            c.boto, lambda v: self.posa("boto", v)))
         self.l_vk_clic = tk.Label(f, text="Tecla que prem", anchor="w", **TEXT)
         self.b_vk_clic = tk.Button(f, command=lambda: self.canvia("vk_clic"), padx=10, **BOTO)
         self.fila(10, "On clica", lambda pare: Opcions(pare, (("tot", "A tot arreu"), ("joc", "Només al joc")),
-                                                         c.on, lambda v: setattr(c, "on", v)))
+                                                         c.on, lambda v: self.posa("on", v)))
 
         self.avis = tk.Label(f, anchor="w", justify="left", wraplength=330, **PETIT)
         self.avis.grid(row=11, column=0, columnspan=2, sticky="w", pady=(8, 0))
@@ -249,6 +296,10 @@ class Pestanya:
         w.grid(row=r, column=1, sticky="e", pady=2)
         return w
 
+    def posa(self, nom, valor):
+        setattr(self.c, nom, valor)
+        self.c.desa_config()
+
     def desa(self):
         try:
             self.c.cps = min(max(float(self.cps.get().replace(",", ".")), 1), 100)
@@ -258,6 +309,7 @@ class Pestanya:
             self.c.limit = max(int(self.limit.get()), 0)
         except ValueError:
             pass
+        self.c.desa_config()
 
     def mostra_camps(self):
         """En sortir del camp, hi deixa el valor que es fa servir de veritat."""
@@ -275,6 +327,7 @@ class Pestanya:
     def tecla_nova(self, quina, vk):    # crida-la des del fil del clicker
         if vk is not None:
             setattr(self.c, quina, vk)
+            self.c.desa_config()
         self.canviant = None
 
     def pinta(self):

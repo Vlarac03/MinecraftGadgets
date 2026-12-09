@@ -12,7 +12,7 @@
 
 - **Background fishing.** Reads the game window with `PrintWindow` and casts and reels with window messages, so other windows can be on top.
 - **Full-submersion bite detection.** Finds the red bobber next to the crosshair and reels only once it has fully sunk, after a human-like reaction delay (about 250 ms).
-- **Anti-AFK, all at random intervals:** a small camera circle every 30–60 s, an A/D step every 5–10 min and `/pesca sellall` every 7–10 min. With the **⚙** button each action can be switched on or off, its time range changed, and the 3 s idle wait disabled; the settings are remembered. Mouse actions wait until the keyboard and mouse have been idle for 3 s, and the cursor returns to where it was.
+- **Anti-AFK, all at random intervals:** a small camera circle every 30–60 s, an A/D step every 5–10 min and `/pesca sellall` every 7–10 min. With the **⚙** button each action can be switched on or off, its time range changed, and the 3 s idle wait disabled; the settings are remembered, and so are the Clicker's (key, mode, target, speed, limit). Mouse actions wait until the keyboard and mouse have been idle for 3 s, and the cursor returns to where it was.
 - **Earnings dashboard.** Follows the chat in `latest.log` and shows money per hour, per minute and per fish, total sold, fish caught and sold, and the last sale. Pause and reset buttons.
 - **One button** to start and stop automatic fishing.
 
