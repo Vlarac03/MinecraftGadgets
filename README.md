@@ -4,7 +4,7 @@
 
 <h1 align="center">Minecraft Gadgets</h1>
 
-<p align="center">Small tools for Minecraft Java on Windows: an AFK fishing helper with an earnings dashboard, and an autoclicker.<br>Both live in one window with two tabs.</p>
+<p align="center">Small tools for Minecraft Java on Windows: an AFK fishing helper with an earnings dashboard, and an autoclicker.<br>Both live in one window with tabs, in English, Catalan or Spanish.</p>
 
 <p align="center"><img src="docs/tauler.png" width="260" alt="Fishing tab"> <img src="docs/clicker.png" width="260" alt="Clicker tab"> <img src="docs/ajustos.png" width="260" alt="Settings"></p>
 
@@ -12,7 +12,7 @@
 
 - **Background fishing.** Reads the game window with `PrintWindow` and casts and reels with window messages, so other windows can be on top.
 - **Full-submersion bite detection.** Finds the red bobber next to the crosshair and reels only once it has fully sunk, after a human-like reaction delay (about 250 ms).
-- **Anti-AFK, all at random intervals:** a small camera circle every 30–60 s, an A/D step every 5–10 min and `/pesca sellall` every 7–10 min. With the **⚙** button each action can be switched on or off, its time range changed, and the 3 s idle wait disabled; the settings are remembered, and so are the Clicker's (key, mode, target, speed, limit). Mouse actions wait until the keyboard and mouse have been idle for 3 s, and the cursor returns to where it was.
+- **Anti-AFK, all at random intervals:** a small camera circle every 30–60 s, an A/D step every 5–10 min and `/pesca sellall` every 7–10 min. In **⚙ Settings › Fishing** each action can be switched on or off, its time range changed, and the 3 s idle wait disabled; the settings are remembered, and so are the Clicker's (key, mode, target, speed, limit). Mouse actions wait until the keyboard and mouse have been idle for 3 s, and the cursor returns to where it was.
 - **Save the rod:** with *stop before the rod breaks* ticked, the durability bar of the rod in hand is checked before every cast and fishing stops when it turns red, or if the bar cannot be seen (it says what to fix).
 - **Earnings dashboard.** Follows the chat in `latest.log` and shows money per hour, per minute and per fish, total sold, fish caught and sold, and the last sale. Pause and reset buttons.
 - **One button** to start and stop automatic fishing.
@@ -31,11 +31,11 @@
 
 ## Log
 
-The app records what it does (starts, stops and why, game window changes, errors) in `%APPDATA%\MinecraftGadgets\registre.log`. **Copy log** and **Save** (to the desktop), at the top of the window, make it easy to attach to a bug report. Chat messages are not recorded.
+The app records what it does (starts, stops and why, game window changes, errors) in `%APPDATA%\MinecraftGadgets\registre.log`. **Copy** and **Save** (to the desktop), in **⚙ Settings › General**, make it easy to attach to a bug report. Chat messages are not recorded.
 
 ## Updates
 
-In the fishing tab, the **⚙** button opens the settings, where **Check for updates** looks for a newer release on GitHub and, if you accept, replaces `MinecraftGadgets.exe` and restarts it. Your settings are kept.
+In **⚙ Settings › General**, **Check for updates** looks for a newer release on GitHub and, if you accept, replaces `MinecraftGadgets.exe` and restarts it. Your settings are kept.
 
 ## Requirements
 
@@ -46,7 +46,9 @@ In the fishing tab, the **⚙** button opens the settings, where **Check for upd
 
 ## Usage
 
-Run `MinecraftGadgets.exe` (from Releases) or `python diners.py`. Fishing: stand in front of the water holding a fishing rod and press **▶ Activa la pesca**. Clicker: open the **Clicker** tab, choose the options and press the activation key.
+Run `MinecraftGadgets.exe` (from Releases) or `python diners.py`. Fishing: stand in front of the water holding a fishing rod and press **▶ Start fishing** or the activation key (default `6`). Clicker: open the **Clicker** tab, choose the options in **⚙ Settings › Clicker** and press the activation key. The same key drives whichever of the two tabs is open; fishing and the clicker never run at the same time.
+
+**⚙ Settings › General** also has the language (English, Catalan or Spanish; the Windows language by default), the game's GUI scale (used by both tool protections) and *always on top*.
 
 `python pesca.py prova` makes a single test cast and reports whether the bobber was found. `python clicker.py prova` checks the click counter, limit and speed.
 
@@ -65,6 +67,7 @@ Run `MinecraftGadgets.exe` (from Releases) or `python diners.py`. Fishing: stand
 | `diners.py` | Main window with the tabs, dashboard, chat parser and the start/stop button |
 | `clicker.py` | Clicker tab and its click loop |
 | `actualitza.py` | Update check and install from the latest GitHub release |
+| `textos.py` | All interface texts in Catalan, Spanish and English |
 | `registre.py` | Log of what the app does, to find out why something stopped |
 | `pesca.py` | Capture, bobber detection, reeling and anti-AFK actions |
 | `logo.py` | Draws the icon |

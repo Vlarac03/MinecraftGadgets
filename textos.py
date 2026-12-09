@@ -1,0 +1,300 @@
+"""Textos de l'app en català, castellà i anglès. t("clau", nom=valor) torna el de l'idioma triat.
+
+L'idioma es desa a config.json («IDIOMA»); si no n'hi ha, el de Windows (català, castellà o, si no, anglès).
+"""
+import ctypes
+import json
+import os
+
+from registre import CARPETA
+
+IDIOMES = ("ca", "es", "en")
+NOMS = {"ca": "Català", "es": "Español", "en": "English"}
+
+
+def idioma_windows():
+    llengua = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF   # idioma principal
+    return {0x03: "ca", 0x0A: "es"}.get(llengua, "en")
+
+
+def idioma_desat():
+    try:
+        with open(os.path.join(CARPETA, "config.json"), encoding="utf-8") as f:
+            triat = json.load(f).get("IDIOMA")
+    except (OSError, ValueError, AttributeError):
+        triat = None
+    return triat if triat in IDIOMES else idioma_windows()
+
+
+IDIOMA = idioma_desat()
+
+
+def t(clau, **valors):
+    text = TEXTOS[clau][IDIOMES.index(IDIOMA)]
+    return text.format(**valors) if valors else text
+
+
+TEXTOS = {
+    # pestanyes
+    "pesca": ("Pesca", "Pesca", "Fishing"),
+    "clicker": ("Clicker", "Clicker", "Clicker"),
+    "ajustos": ("⚙ Ajustos", "⚙ Ajustes", "⚙ Settings"),
+    "general": ("General", "General", "General"),
+
+    # tauler de diners
+    "per_hora": ("{d} / hora", "{d} / hora", "{d} / hour"),
+    "minut": ("Diners/minut", "Dinero/minuto", "Money/minute"),
+    "peix": ("Diners/peix", "Dinero/pez", "Money/fish"),
+    "total": ("Total venut", "Total vendido", "Total sold"),
+    "peixos": ("Peixos pescats / venuts", "Peces pescados / vendidos", "Fish caught / sold"),
+    "ultima": ("Última venda", "Última venta", "Last sale"),
+    "temps": ("Temps", "Tiempo", "Time"),
+    "vendes": ("{d} ({n} vendes)", "{d} ({n} ventas)", "{d} ({n} sales)"),
+    "venda": ("{n} peixos per {d}", "{n} peces por {d}", "{n} fish for {d}"),
+    "pausa": ("⏸ Pausa", "⏸ Pausa", "⏸ Pause"),
+    "continua": ("▶ Continua", "▶ Continuar", "▶ Resume"),
+    "reinicia": ("Reinicia", "Reiniciar", "Reset"),
+    "en_pausa": ("En pausa: no compta peixos, vendes ni temps.", "En pausa: no cuenta peces, ventas ni tiempo.",
+                 "Paused: fish, sales and time are not counted."),
+    "sense_log": ("No trobo el registre del joc (latest.log). És obert?",
+                  "No encuentro el registro del juego (latest.log). ¿Está abierto?",
+                  "Can't find the game log (latest.log). Is the game open?"),
+    "llegint": ("Llegint: {inst} · {usuari}", "Leyendo: {inst} · {usuari}", "Reading: {inst} · {usuari}"),
+    "usuari": ("usuari ?", "usuario ?", "user ?"),
+    "esperant_xat": ("Esperant missatges de pesca al xat (només entén els del servidor diosesmc).",
+                     "Esperando mensajes de pesca en el chat (solo entiende los del servidor diosesmc).",
+                     "Waiting for fishing messages in chat (only the diosesmc server's are understood)."),
+    "aturant": ("Aturant…", "Deteniendo…", "Stopping…"),
+    "atura_pesca": ("⏹ Atura la pesca ({k})", "⏹ Detener la pesca ({k})", "⏹ Stop fishing ({k})"),
+    "activa_pesca": ("▶ Activa la pesca ({k})", "▶ Activar la pesca ({k})", "▶ Start fishing ({k})"),
+    "pesca_aturada_inici": ("Pesca automàtica aturada.", "Pesca automática detenida.", "Auto fishing stopped."),
+    "error_pesca": ("Error a la pesca: {e}", "Error en la pesca: {e}", "Fishing error: {e}"),
+    "atura_clicker": ("Atura el clicker abans d'engegar la pesca.", "Detén el clicker antes de activar la pesca.",
+                      "Stop the clicker before starting fishing."),
+
+    # pesca.py
+    "sense_joc": ("No trobo la finestra del joc Minecraft. És obert?",
+                  "No encuentro la ventana de Minecraft. ¿Está abierto?",
+                  "Can't find the Minecraft window. Is it open?"),
+    "restauro": ("El joc estava minimitzat: l'he tornat a obrir darrere de les altres finestres.",
+                 "El juego estaba minimizado: lo he vuelto a abrir detrás de las demás ventanas.",
+                 "The game was minimised: it has been restored behind the other windows."),
+    "minimitzat": ("El joc està minimitzat: restaura'l. Pot estar tapat per altres finestres o a l'altra "
+                   "pantalla, però no minimitzat.",
+                   "El juego está minimizado: restáuralo. Puede estar tapado por otras ventanas o en la otra "
+                   "pantalla, pero no minimizado.",
+                   "The game is minimised: restore it. It can be covered by other windows or on another "
+                   "screen, but not minimised."),
+    "fes_aixo": ("Fes això:\n1. Tanca menús, inventari i xat.\n2. La barra d'objectes s'ha de veure (F1 l'amaga).\n"
+                 "3. Al joc, Opcions > Vídeo > Escala de la interfície: el mateix número que a ⚙ Ajustos > "
+                 "General (ara {e}).\n4. Finestra maximitzada o pantalla completa (F11).",
+                 "Haz esto:\n1. Cierra menús, inventario y chat.\n2. La barra de objetos se tiene que ver (F1 la "
+                 "oculta).\n3. En el juego, Opciones > Gráficos > Escala de interfaz: el mismo número que en "
+                 "⚙ Ajustes > General (ahora {e}).\n4. Ventana maximizada o pantalla completa (F11).",
+                 "Do this:\n1. Close menus, inventory and chat.\n2. The hotbar must be visible (F1 hides it).\n"
+                 "3. In game, Options > Video > GUI Scale: the same number as in ⚙ Settings > General "
+                 "(now {e}).\n4. Maximised window or full screen (F11)."),
+    "no_capturo": ("No puc capturar la finestra del joc: posa-la en mode finestra maximitzada.",
+                   "No puedo capturar la ventana del juego: ponla en modo ventana maximizada.",
+                   "Can't capture the game window: put it in maximised window mode."),
+    "canya_vermella": ("Pesca aturada: la canya (casella {n}) és a punt de trencar-se.",
+                       "Pesca detenida: la caña (casilla {n}) está a punto de romperse.",
+                       "Fishing stopped: the rod (slot {n}) is about to break."),
+    "canya_no_la_veig": ("Pesca aturada per no trencar la canya: no la veig. ",
+                         "Pesca detenida para no romper la caña: no la veo. ",
+                         "Fishing stopped to avoid breaking the rod: it can't be seen. "),
+    "pescant": ("Pescant.", "Pescando.", "Fishing."),
+    "sense_suro": ("No veig el suro: mira l'aigua més de prop. Torno a provar.",
+                   "No veo el corcho: mira el agua más de cerca. Vuelvo a probar.",
+                   "Can't see the bobber: look at the water from closer. Trying again."),
+    "4_fallades": ("4 llançaments sense veure el suro: mira l'aigua de prop, amb el suro al mig de la pantalla.",
+                   "4 lanzamientos sin ver el corcho: mira el agua de cerca, con el corcho en el centro de la "
+                   "pantalla.",
+                   "4 casts without seeing the bobber: look at the water from close, with the bobber in the "
+                   "middle of the screen."),
+    "pesca_aturada": ("Pesca aturada.", "Pesca detenida.", "Fishing stopped."),
+    "peix_n": ("Peix {n} (reacció {ms} ms)", "Pez {n} (reacción {ms} ms)", "Fish {n} (reaction {ms} ms)"),
+    "vigilant_canya": (" · vigilant la canya", " · vigilando la caña", " · watching the rod"),
+
+    # ajustos de pesca
+    "rang_CAMERA": ("Cercle de càmera", "Círculo de cámara", "Camera circle"),
+    "rang_PAS": ("Pas A/D", "Paso A/D", "A/D step"),
+    "rang_VENDA": ("Venda (/pesca sellall)", "Venta (/pesca sellall)", "Sell (/pesca sellall)"),
+    "a": ("a", "a", "to"),
+    "esperar": ("Càmera i pas: esperar {s} s sense que toquis\nel ratolí ni el teclat",
+                "Cámara y paso: esperar {s} s sin que toques\nel ratón ni el teclado",
+                "Camera and step: wait until the mouse and\nkeyboard have been idle for {s} s"),
+    "atzar": ("Cada vegada tria un temps a l'atzar dins del rang. Sense esperar,\nla càmera i el pas es fan "
+              "encara que estiguis fent servir el ratolí.",
+              "Cada vez elige un tiempo al azar dentro del rango. Sin esperar,\nla cámara y el paso se hacen "
+              "aunque estés usando el ratón.",
+              "Each time a random time within the range is picked. Without waiting,\ncamera and step happen "
+              "even while you are using the mouse."),
+    "no_numero": ("Hi ha algun valor que no és un número.", "Algún valor no es un número.",
+                  "Some value is not a number."),
+    "minim_maxim": ("El mínim ha de ser més petit que el màxim (i més d'1 s).",
+                    "El mínimo debe ser menor que el máximo (y más de 1 s).",
+                    "The minimum must be lower than the maximum (and over 1 s)."),
+    "desat": ("Desat.", "Guardado.", "Saved."),
+    "protegir_canya": ("🛡 Parar abans que la canya es trenqui", "🛡 Parar antes de que la caña se rompa",
+                       "🛡 Stop before the rod breaks"),
+    "per_defecte": ("Per defecte", "Por defecto", "Defaults"),
+    "desa": ("Desa", "Guardar", "Save"),
+
+    # ajustos generals
+    "idioma": ("Idioma", "Idioma", "Language"),
+    "escala": ("Escala de la interfície del joc", "Escala de interfaz del juego", "Game GUI scale"),
+    "davant": ("Sempre al davant", "Siempre delante", "Always on top"),
+    "no": ("No", "No", "No"),
+    "si": ("Sí", "Sí", "Yes"),
+    "registre": ("Registre (per si alguna cosa falla)", "Registro (por si algo falla)",
+                 "Log (in case something goes wrong)"),
+    "copiar_registre": ("📋 Copiar", "📋 Copiar", "📋 Copy"),
+    "copiat": ("✔ Copiat", "✔ Copiado", "✔ Copied"),
+    "desar_registre": ("💾 Desar", "💾 Guardar", "💾 Save"),
+    "a_escriptori": ("✔ A l'escriptori", "✔ En el escritorio", "✔ On the desktop"),
+    "no_ha_pogut": ("✘ No s'ha pogut", "✘ No se ha podido", "✘ Failed"),
+    "reobrir": ("Per canviar l'idioma, l'app es torna a obrir (la pesca i el clicker s'aturen). Endavant?",
+                "Para cambiar el idioma, la app se vuelve a abrir (la pesca y el clicker se detienen). ¿Seguimos?",
+                "The app restarts to change the language (fishing and the clicker stop). Continue?"),
+    "versio": ("Versió {v}", "Versión {v}", "Version {v}"),
+    "cerca_act": ("Cerca actualitzacions", "Buscar actualizaciones", "Check for updates"),
+    "cercant": ("Cercant…", "Buscando…", "Checking…"),
+    "ultima_versio": ("Ja tens l'última versió (v{v}).", "Ya tienes la última versión (v{v}).",
+                      "You have the latest version (v{v})."),
+    "actualitzacio": ("Actualització", "Actualización", "Update"),
+    "la_poso": ("Hi ha la v{n} (tens la v{v}). La poso ara? Els teus ajustos no es toquen.",
+                "Está la v{n} (tienes la v{v}). ¿La instalo ahora? Tus ajustes no se tocan.",
+                "v{n} is out (you have v{v}). Install it now? Your settings are kept."),
+    "baixant": ("Baixant la v{n}…", "Descargando la v{n}…", "Downloading v{n}…"),
+    "disponible": ("Hi ha la v{n} disponible.", "Está disponible la v{n}.", "v{n} is available."),
+    "sense_connexio": ("No hi ha connexió amb GitHub.", "No hay conexión con GitHub.", "Can't connect to GitHub."),
+    "sense_exe": ("La release v{v} no porta {exe}.", "La release v{v} no incluye {exe}.",
+                  "Release v{v} has no {exe}."),
+    "adreca": ("L'adreça de la baixada no és de la release del projecte.",
+               "La dirección de descarga no es de la release del proyecto.",
+               "The download address is not from the project's release."),
+    "sha": ("L'exe baixat no coincideix amb el de GitHub (SHA-256): no l'instal·lo.",
+            "El exe descargado no coincide con el de GitHub (SHA-256): no lo instalo.",
+            "The downloaded exe doesn't match GitHub's (SHA-256): not installed."),
+    "nomes_exe": ("Només l'exe es pot actualitzar sol: baixa'l de la pàgina de GitHub.",
+                  "Solo el exe se puede actualizar solo: descárgalo de la página de GitHub.",
+                  "Only the exe can update itself: download it from the GitHub page."),
+
+    # clicker
+    "clics": ("Clics", "Clics", "Clicks"),
+    "cps_ara": ("Clics per segon ara", "Clics por segundo ahora", "Clicks per second now"),
+    "tecla_act": ("Tecla d'activació", "Tecla de activación", "Hotkey"),
+    "mode": ("Mode", "Modo", "Mode"),
+    "mantenir": ("Mantenir", "Mantener", "Hold"),
+    "toggle": ("Toggle", "Toggle", "Toggle"),
+    "premut": ("● Premut (minant)", "● Pulsado (minando)", "● Held (mining)"),
+    "clicant": ("● Clicant", "● Clicando", "● Clicking"),
+    "aturat": ("○ Aturat", "○ Detenido", "○ Stopped"),
+    "prem": ("prem…", "pulsa…", "press…"),
+    "ajuda": ("? Ajuda", "? Ayuda", "? Help"),
+    "ajuda_titol": ("Ajuda", "Ayuda", "Help"),
+    "prem_nova": ("Prem la tecla o el botó del ratolí nou (Esc per cancel·lar).",
+                  "Pulsa la tecla o el botón del ratón nuevo (Esc para cancelar).",
+                  "Press the new key or mouse button (Esc to cancel)."),
+    "mateixa": ("Compte: la tecla d'activació és la mateixa que clica; tria'n una altra.",
+                "Cuidado: la tecla de activación es la misma que pulsa; elige otra.",
+                "Careful: the hotkey is the one it clicks; pick another."),
+    "mante_mantingut": ("Mantén {k} premuda: el botó es manté premut (minar) fins que la deixis.",
+                        "Mantén {k} pulsada: el botón se mantiene pulsado (minar) hasta que la sueltes.",
+                        "Hold {k}: the button stays held (mining) until you release it."),
+    "toggle_mantingut": ("Prem {k} per engegar o aturar: el botó es manté premut (minar).",
+                         "Pulsa {k} para activar o detener: el botón se mantiene pulsado (minar).",
+                         "Press {k} to start or stop: the button stays held (mining)."),
+    "mante_joc": ("Mantén {k} premuda per clicar dins del joc.", "Mantén {k} pulsada para clicar dentro del juego.",
+                  "Hold {k} to click inside the game."),
+    "mante_cursor": ("Mantén {k} premuda per clicar on hi ha el cursor.",
+                     "Mantén {k} pulsada para clicar donde está el cursor.", "Hold {k} to click at the cursor."),
+    "toggle_clics": ("Prem {k} per engegar o aturar.", "Pulsa {k} para activar o detener.",
+                     "Press {k} to start or stop."),
+    "vigilant_eina": ("Vigilant l'eina de la casella {n}. ", "Vigilando la herramienta de la casilla {n}. ",
+                      "Watching the tool in slot {n}. "),
+    "eina_vermella": ("Aturat: l'eina és a punt de trencar-se (la barra de durabilitat és vermella).",
+                      "Detenido: la herramienta está a punto de romperse (la barra de durabilidad es roja).",
+                      "Stopped: the tool is about to break (the durability bar is red)."),
+    "eina_no_la_veig": ("Aturat per no trencar l'eina: no la veig. ",
+                        "Detenido para no romper la herramienta: no la veo. ",
+                        "Stopped to avoid breaking the tool: it can't be seen. "),
+    "obre_joc": ("No trobo el joc: obre el Minecraft.", "No encuentro el juego: abre Minecraft.",
+                 "Can't find the game: open Minecraft."),
+    "atura_pesca_abans": ("Atura la pesca abans d'engegar el clicker.", "Detén la pesca antes de activar el clicker.",
+                          "Stop fishing before starting the clicker."),
+
+    # ajustos del clicker
+    "cps": ("Clics per segon", "Clics por segundo", "Clicks per second"),
+    "limit": ("Aturar a (0 = mai)", "Parar a los (0 = nunca)", "Stop after (0 = never)"),
+    "que_clica": ("Què clica", "Qué pulsa", "What it clicks"),
+    "esquerre": ("Esquerre", "Izquierdo", "Left"),
+    "mig": ("Mig", "Medio", "Middle"),
+    "dret": ("Dret", "Derecho", "Right"),
+    "tecla": ("Tecla", "Tecla", "Key"),
+    "tecla_prem": ("Tecla que prem", "Tecla que pulsa", "Key it presses"),
+    "on_clica": ("On clica", "Dónde clica", "Where it clicks"),
+    "tot": ("A tot arreu", "En todas partes", "Anywhere"),
+    "joc": ("Només al joc", "Solo en el juego", "Game only"),
+    "com_clica": ("Com clica", "Cómo clica", "How it clicks"),
+    "mantingut": ("Mantingut (minar)", "Mantenido (minar)", "Held (mining)"),
+    "camera": ("Moure la càmera (anti-AFK)", "Mover la cámara (anti-AFK)", "Move the camera (anti-AFK)"),
+    "durab": ("Parar si l'eina es trenca", "Parar si la herramienta se rompe", "Stop if the tool breaks"),
+    "r_esq": ("Clic esq.", "Clic izq.", "Left click"),
+    "r_dret": ("Clic dret", "Clic der.", "Right click"),
+    "r_mig": ("Clic mig", "Clic central", "Middle click"),
+    "r_4": ("Ratolí 4", "Ratón 4", "Mouse 4"),
+    "r_5": ("Ratolí 5", "Ratón 5", "Mouse 5"),
+    "casella": ("Casella de l'eina", "Casilla de la herramienta", "Tool slot"),
+
+    "ajuda_text": (
+        """Com funciona el Clicker
+
+• Posa el cursor on vulguis clicar i prem la tecla d'activació (per defecte 6). Pot ser una tecla o un botó del ratolí (dret, del mig o els laterals). Funciona encara que la finestra activa sigui una altra, com el joc.
+• La mateixa tecla engega i atura la pesca quan ets a la pestanya Pesca. La pesca i el clicker no poden anar alhora.
+• Mode «Mantenir»: clica mentre tens la tecla premuda. Mode «Toggle»: prem un cop per engegar i un altre per aturar.
+• La resta es tria a ⚙ Ajustos > Clicker:
+• «Aturar a»: s'atura sol després de N clics (0 = sense límit). El comptador torna a 0 cada vegada que engega.
+• On clica: «a tot arreu» és un clic de veritat on hi ha el cursor, a qualsevol finestra. «Només al joc» clica dins de Minecraft encara que tinguis una altra finestra al davant, sense tocar el ratolí (cal F3 + P al joc i que la finestra no estigui minimitzada).
+• Què clica: botó esquerre, del mig o dret del ratolí, o una tecla del teclat.
+• Per canviar una tecla, prem el seu botó i després la tecla o el botó del ratolí nou (Esc cancel·la).
+• «Com clica»: «Clics» fa clics repetits; «Mantingut (minar)» deixa el botó (o la tecla) premut tota l'estona, com per minar, i el deixa anar en aturar. En mode «Toggle», a més, el deixa anar i el torna a prémer cada minut per si el joc l'ha perdut.
+• «Moure la càmera»: cada 30-60 s fa un cercle petit amb la càmera i la deixa on era, perquè el servidor no et vegi AFK (el rang és el de «Cercle de càmera» dels ajustos de Pesca). Només ho fa amb el joc al davant, i durant ~1 s va amb el ratolí.
+• «Parar si l'eina es trenca»: mira la barra de durabilitat de l'eina i para quan és ben vermella (~10 % o menys). La casella és «auto» (la que tens a la mà) o un número 1-9. Cal posar l'«Escala de la interfície» del joc a ⚙ Ajustos > General. Si no pot veure l'eina (joc minimitzat, menú obert, HUD amagada o escala mal posada), també para i diu què fer.
+• STOP l'atura de seguida.
+
+Alguns servidors no permeten els autoclickers: comprova'n les normes.""",
+        """Cómo funciona el Clicker
+
+• Pon el cursor donde quieras clicar y pulsa la tecla de activación (por defecto 6). Puede ser una tecla o un botón del ratón (derecho, central o laterales). Funciona aunque la ventana activa sea otra, como el juego.
+• La misma tecla activa y detiene la pesca cuando estás en la pestaña Pesca. La pesca y el clicker no pueden ir a la vez.
+• Modo «Mantener»: clica mientras tienes la tecla pulsada. Modo «Toggle»: pulsa una vez para activar y otra para detener.
+• El resto se elige en ⚙ Ajustes > Clicker:
+• «Parar a los»: se detiene solo después de N clics (0 = sin límite). El contador vuelve a 0 cada vez que se activa.
+• Dónde clica: «en todas partes» es un clic de verdad donde está el cursor, en cualquier ventana. «Solo en el juego» clica dentro de Minecraft aunque tengas otra ventana delante, sin tocar el ratón (hace falta F3 + P en el juego y que la ventana no esté minimizada).
+• Qué pulsa: botón izquierdo, central o derecho del ratón, o una tecla del teclado.
+• Para cambiar una tecla, pulsa su botón y después la tecla o el botón del ratón nuevo (Esc cancela).
+• «Cómo clica»: «Clics» hace clics repetidos; «Mantenido (minar)» deja el botón (o la tecla) pulsado todo el rato, como para minar, y lo suelta al detenerse. En modo «Toggle», además, lo suelta y lo vuelve a pulsar cada minuto por si el juego lo ha perdido.
+• «Mover la cámara»: cada 30-60 s hace un círculo pequeño con la cámara y la deja donde estaba, para que el servidor no te vea AFK (el rango es el de «Círculo de cámara» de los ajustes de Pesca). Solo lo hace con el juego delante, y durante ~1 s usa el ratón.
+• «Parar si la herramienta se rompe»: mira la barra de durabilidad de la herramienta y para cuando es bien roja (~10 % o menos). La casilla es «auto» (la que tienes en la mano) o un número 1-9. Hay que poner la «Escala de interfaz» del juego en ⚙ Ajustes > General. Si no puede ver la herramienta (juego minimizado, menú abierto, HUD oculta o escala mal puesta), también para y dice qué hacer.
+• STOP lo detiene enseguida.
+
+Algunos servidores no permiten los autoclickers: comprueba sus normas.""",
+        """How the Clicker works
+
+• Put the cursor where you want to click and press the hotkey (6 by default). It can be a key or a mouse button (right, middle or side buttons). It works even when another window, like the game, is active.
+• The same key starts and stops fishing while you are on the Fishing tab. Fishing and the clicker can't run at the same time.
+• «Hold» mode: clicks while the key is held. «Toggle» mode: press once to start and again to stop.
+• Everything else is in ⚙ Settings > Clicker:
+• «Stop after»: stops by itself after N clicks (0 = no limit). The counter goes back to 0 every time it starts.
+• Where it clicks: «anywhere» is a real click at the cursor, in any window. «Game only» clicks inside Minecraft even with another window in front, without touching the mouse (needs F3 + P in game and the window not minimised).
+• What it clicks: left, middle or right mouse button, or a keyboard key.
+• To change a key, press its button and then the new key or mouse button (Esc cancels).
+• «How it clicks»: «Clicks» makes repeated clicks; «Held (mining)» keeps the button (or key) pressed the whole time, as for mining, and releases it when stopped. In «Toggle» mode it also releases and presses it again every minute in case the game lost it.
+• «Move the camera»: every 30-60 s makes a small camera circle and returns it where it was, so the server doesn't see you AFK (the range is the «Camera circle» one in the Fishing settings). Only with the game in front; for ~1 s it uses the mouse.
+• «Stop if the tool breaks»: watches the tool's durability bar and stops when it is deep red (~10 % or less). The slot is «auto» (the one in your hand) or a number 1-9. Set the game's «GUI Scale» in ⚙ Settings > General. If it can't see the tool (game minimised, a menu open, HUD hidden or wrong scale), it also stops and says what to do.
+• STOP stops it at once.
+
+Some servers don't allow autoclickers: check their rules."""),
+}

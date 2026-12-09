@@ -37,6 +37,9 @@ from ctypes import wintypes
 
 from PIL import Image
 
+from registre import log
+from textos import t
+
 RADI = 60            # px al voltant del suro on el busquem a cada foto
 CAIGUDA = 0.1        # suro enfonsat del tot: menys del 10 % del vermell normal
 # segons seguits amb el suro enfonsat per dir que pica: les bombolles del peix
@@ -128,15 +131,15 @@ def finestra_minecraft():
 
     user32.EnumWindows(mirar, 0)
     if not trobades:
-        sys.exit("No trobo la finestra del joc Minecraft. És obert?")
+        sys.exit(t("sense_joc"))
     return trobades[0]
 
 
 def capturar(hwnd):
     """Imatge de la finestra encara que estigui tapada (no si està minimitzada)."""
     if user32.IsIconic(hwnd):
-        # minimitzat no dibuixa res: el restaurem sense posar-lo al davant
-        print("El Minecraft s'ha minimitzat: el torno a obrir darrere de les altres finestres.")
+        # minimitzat no dibuixa res: el restaurem sense posar-lo al davant (la pesca ho avisa abans de llançar)
+        log.info("Joc minimitzat: restaurat darrere de les altres finestres")
         user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
         time.sleep(1)
     # amb dues pantalles de zoom diferent, un procés «system DPI» veu la finestra retallada: aquest fil la
@@ -314,20 +317,15 @@ def mira_eina(hwnd, fixa, escala):
     False si va bé i None si no es pot veure (llavors motiu diu què ha de fer l'usuari)."""
     try:
         if user32.IsIconic(hwnd):
-            return None, 0, ("El joc està minimitzat: restaura'l. Pot estar tapat per altres finestres o "
-                             "a l'altra pantalla, però no minimitzat.")
+            return None, 0, t("minimitzat")
         img = capturar(hwnd)
         # sense marc de selecció no es veu la barra d'objectes, encara que la casella sigui fixa
         casella = casella_triada(img, escala)
         if not casella:
-            return None, 0, ("Fes això:\n1. Tanca menús, inventari i xat.\n"
-                             "2. La barra d'objectes s'ha de veure (F1 l'amaga).\n"
-                             "3. Al joc, Opcions > Vídeo > Escala de la interfície: el mateix número "
-                             f"que «escala GUI» al Clicker (ara {escala}).\n"
-                             "4. Finestra maximitzada o pantalla completa (F11).")
+            return None, 0, t("fes_aixo", e=escala)
         return eina_trencant(img, fixa or casella, escala), fixa or casella, ""
     except (OSError, IndexError):
-        return None, 0, "No puc capturar la finestra del joc: posa-la en mode finestra maximitzada."
+        return None, 0, t("no_capturo")
 
 
 def perill_canya(hwnd, parar):
@@ -338,10 +336,10 @@ def perill_canya(hwnd, parar):
         if estat is False:
             return ""
         if estat:
-            return f"Pesca aturada: la canya (casella {casella}) és a punt de trencar-se."
+            return t("canya_vermella", n=casella)
         if parar.wait(1):
             return ""
-    return "Pesca aturada per no trencar la canya: no la veig. " + motiu
+    return t("canya_no_la_veig") + motiu
 
 
 def pescar(hwnd, parar=None, avisa=print):
@@ -350,7 +348,7 @@ def pescar(hwnd, parar=None, avisa=print):
     avisa rep cada missatge d'estat (a la consola, print; a l'app, la barra d'estat).
     """
     parar = parar or threading.Event()
-    avisa("Pescant.")
+    avisa(t("pescant"))
     peixos = fallades = 0
     prox_camera = time.time() + random.uniform(*CAMERA)
     prox_pas = time.time() + random.uniform(*PAS)
@@ -376,12 +374,14 @@ def pescar(hwnd, parar=None, avisa=print):
                 return
             if parar.is_set():
                 break
+        if user32.IsIconic(hwnd):
+            avisa(t("restauro"))             # capturar() el restaura
         lloc, fons, _ = llancar(hwnd)
         if lloc is None:
             fallades += 1
-            avisa("No veig el suro: mira l'aigua més de prop. Torno a provar.")
+            avisa(t("sense_suro"))
             if fallades == 4:
-                sys.exit("4 llançaments sense veure el suro. Executa: python pesca.py prova")
+                sys.exit(t("4_fallades"))
             # sense clic extra: si no s'havia llançat, el proper clic llança;
             # si s'havia llançat i no l'hem vist, el proper recull i el següent llança
             time.sleep(1.5)
@@ -395,7 +395,7 @@ def pescar(hwnd, parar=None, avisa=print):
         while time.time() - inici < ESPERA_MAX:
             if parar.is_set():
                 clic(hwnd)                       # recull abans de parar
-                avisa("Pesca aturada.")
+                avisa(t("pesca_aturada"))
                 return
             ara = time.time()
             n, centre = mesura(capturar(hwnd), lloc, fons)
@@ -413,13 +413,13 @@ def pescar(hwnd, parar=None, avisa=print):
                 time.sleep(max(0, espera - (time.time() - enfonsat)))
                 clic(hwnd)                       # recull
                 peixos += 1
-                avisa(f"Peix {peixos} (reacció {(time.time() - enfonsat) * 1000:.0f} ms)"
-                      + (" · vigilant la canya" if PROTEGIR else ""))
+                avisa(t("peix_n", n=peixos, ms=f"{(time.time() - enfonsat) * 1000:.0f}")
+                      + (t("vigilant_canya") if PROTEGIR else ""))
                 break
         else:
             clic(hwnd)                           # no ha picat: recull igualment
         time.sleep(random.uniform(0.8, 1.6))     # pausa abans de tornar a llançar
-    avisa("Pesca aturada.")
+    avisa(t("pesca_aturada"))
 
 
 if __name__ == "__main__":

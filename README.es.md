@@ -4,7 +4,7 @@
 
 <h1 align="center">Minecraft Gadgets</h1>
 
-<p align="center">Pequeñas herramientas para Minecraft Java en Windows: un ayudante de pesca AFK con panel de ganancias y un autoclicker.<br>Todo en una sola ventana con dos pestañas.</p>
+<p align="center">Pequeñas herramientas para Minecraft Java en Windows: un ayudante de pesca AFK con panel de ganancias y un autoclicker.<br>Todo en una sola ventana con pestañas, en castellano, catalán o inglés.</p>
 
 <p align="center"><img src="docs/tauler.png" width="260" alt="Pestaña Pesca"> <img src="docs/clicker.png" width="260" alt="Pestaña Clicker"> <img src="docs/ajustos.png" width="260" alt="Ajustes"></p>
 
@@ -12,7 +12,7 @@
 
 - **Pesca en segundo plano.** Lee la ventana del juego con `PrintWindow` y lanza y recoge con mensajes de ventana, así que puede tener otras ventanas encima.
 - **Picada con el corcho hundido del todo.** Encuentra el corcho rojo junto a la cruz y recoge solo cuando se ha hundido del todo, con un retraso de reacción humano (unos 250 ms).
-- **Anti-AFK, todo a intervalos aleatorios:** un pequeño círculo de cámara cada 30-60 s, un paso con A/D cada 5-10 min y `/pesca sellall` cada 7-10 min. Con el botón **⚙** se puede activar o desactivar cada acción, cambiar su rango de tiempo y quitar la espera de 3 s; los ajustes se recuerdan. Las acciones con el ratón esperan 3 s sin que se toque el ratón ni el teclado, y el cursor vuelve a donde estaba.
+- **Anti-AFK, todo a intervalos aleatorios:** un pequeño círculo de cámara cada 30-60 s, un paso con A/D cada 5-10 min y `/pesca sellall` cada 7-10 min. En **⚙ Ajustes › Pesca** se puede activar o desactivar cada acción, cambiar su rango de tiempo y quitar la espera de 3 s; los ajustes se recuerdan. Las acciones con el ratón esperan 3 s sin que se toque el ratón ni el teclado, y el cursor vuelve a donde estaba.
 - **Conservar la caña:** con *parar antes de que se rompa la caña* marcado, antes de cada lanzamiento se mira la barra de durabilidad de la caña que tienes en la mano, y la pesca se detiene cuando está roja o si no se puede ver (dice qué arreglar).
 - **Panel de ganancias.** Sigue el chat en `latest.log` y muestra dinero por hora, por minuto y por pez, total vendido, peces pescados y vendidos y la última venta. Botones de pausa y reinicio.
 - **Un solo botón** para activar y detener la pesca automática.
@@ -31,11 +31,11 @@
 
 ## Registro
 
-La app anota lo que hace (arranques, paradas y por qué, cambios de la ventana del juego, errores) en `%APPDATA%\MinecraftGadgets\registre.log`. Con **Copiar registre** y **Desar** (en el escritorio), arriba en la ventana, es fácil adjuntarlo cuando algo falla. El chat no se guarda.
+La app anota lo que hace (arranques, paradas y por qué, cambios de la ventana del juego, errores) en `%APPDATA%\MinecraftGadgets\registre.log`. Con **Copiar** y **Guardar** (en el escritorio), en **⚙ Ajustes › General**, es fácil adjuntarlo cuando algo falla. El chat no se guarda.
 
 ## Actualizaciones
 
-En la pestaña de pesca, el botón **⚙** abre los ajustes, donde **Buscar actualizaciones** busca una release más nueva en GitHub y, si lo aceptas, sustituye `MinecraftGadgets.exe` y lo vuelve a iniciar. Los ajustes se conservan.
+En **⚙ Ajustes › General**, **Buscar actualizaciones** busca una release más nueva en GitHub y, si lo aceptas, sustituye `MinecraftGadgets.exe` y lo vuelve a iniciar. Los ajustes se conservan.
 
 ## Requisitos
 
@@ -46,7 +46,9 @@ En la pestaña de pesca, el botón **⚙** abre los ajustes, donde **Buscar actu
 
 ## Uso
 
-Abre `MinecraftGadgets.exe` (de Releases) o `python diners.py`. Pesca: ponte delante del agua con una caña en la mano y pulsa **▶ Activa la pesca**. Clicker: abre la pestaña **Clicker**, elige las opciones y pulsa la tecla de activación.
+Abre `MinecraftGadgets.exe` (de Releases) o `python diners.py`. Pesca: ponte delante del agua con una caña en la mano y pulsa **▶ Activar la pesca** o la tecla de activación (por defecto `6`). Clicker: abre la pestaña **Clicker**, elige las opciones en **⚙ Ajustes › Clicker** y pulsa la tecla de activación. La misma tecla controla la pestaña que tienes abierta; la pesca y el clicker nunca van a la vez.
+
+En **⚙ Ajustes › General** también están el idioma (castellano, catalán o inglés; por defecto, el de Windows), la escala de interfaz del juego (la usan las dos protecciones de herramienta) y *siempre delante*.
 
 `python pesca.py prova` hace un solo lanzamiento de prueba y dice si ha encontrado el corcho. `python clicker.py prova` comprueba el contador, el límite y la velocidad de los clics.
 

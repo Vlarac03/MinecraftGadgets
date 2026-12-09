@@ -4,7 +4,7 @@
 
 <h1 align="center">Minecraft Gadgets</h1>
 
-<p align="center">Eines petites per a Minecraft Java a Windows: un ajudant de pesca AFK amb tauler de guanys i un autoclicker.<br>Tot en una sola finestra amb dues pestanyes.</p>
+<p align="center">Eines petites per a Minecraft Java a Windows: un ajudant de pesca AFK amb tauler de guanys i un autoclicker.<br>Tot en una sola finestra amb pestanyes, en català, castellà o anglès.</p>
 
 <p align="center"><img src="docs/tauler.png" width="260" alt="Pestanya Pesca"> <img src="docs/clicker.png" width="260" alt="Pestanya Clicker"> <img src="docs/ajustos.png" width="260" alt="Ajustos"></p>
 
@@ -12,7 +12,7 @@
 
 - **Pesca en segon pla.** Llegeix la finestra del joc amb `PrintWindow` i llança i recull amb missatges de finestra, així que pot tenir altres finestres al damunt.
 - **Picada amb el suro enfonsat del tot.** Troba el suro vermell al costat de la creu i recull només quan s'ha enfonsat del tot, amb un retard de reacció humà (uns 250 ms).
-- **Anti-AFK, tot a intervals aleatoris:** un petit cercle de càmera cada 30-60 s, un pas amb A/D cada 5-10 min i `/pesca sellall` cada 7-10 min. Amb el botó **⚙** es pot activar o desactivar cada acció, canviar-ne el rang de temps i treure l'espera de 3 s; els ajustos es recorden. Les accions amb el ratolí esperen 3 s sense que es toqui el ratolí ni el teclat, i el cursor torna on era.
+- **Anti-AFK, tot a intervals aleatoris:** un petit cercle de càmera cada 30-60 s, un pas amb A/D cada 5-10 min i `/pesca sellall` cada 7-10 min. A **⚙ Ajustos › Pesca** es pot activar o desactivar cada acció, canviar-ne el rang de temps i treure l'espera de 3 s; els ajustos es recorden. Les accions amb el ratolí esperen 3 s sense que es toqui el ratolí ni el teclat, i el cursor torna on era.
 - **Conservar la canya:** amb *parar abans que la canya es trenqui* marcat, abans de cada llançament es mira la barra de durabilitat de la canya que tens a la mà, i la pesca s'atura quan és vermella o si no es pot veure (diu què cal arreglar).
 - **Tauler de guanys.** Segueix el xat a `latest.log` i mostra diners per hora, per minut i per peix, total venut, peixos pescats i venuts i l'última venda. Botons de pausa i reinici.
 - **Un sol botó** per activar i aturar la pesca automàtica.
@@ -31,11 +31,11 @@
 
 ## Registre
 
-L'app apunta el que fa (engegades, aturades i per què, canvis de la finestra del joc, errors) a `%APPDATA%\MinecraftGadgets\registre.log`. Amb **Copiar registre** i **Desar** (a l'escriptori), a dalt de la finestra, és fàcil adjuntar-lo quan alguna cosa falla. El xat no es desa.
+L'app apunta el que fa (engegades, aturades i per què, canvis de la finestra del joc, errors) a `%APPDATA%\MinecraftGadgets\registre.log`. Amb **Copiar** i **Desar** (a l'escriptori), a **⚙ Ajustos › General**, és fàcil adjuntar-lo quan alguna cosa falla. El xat no es desa.
 
 ## Actualitzacions
 
-A la pestanya de pesca, el botó **⚙** obre els ajustos, on **Cerca actualitzacions** busca una release més nova a GitHub i, si ho acceptes, substitueix `MinecraftGadgets.exe` i el torna a engegar. Els ajustos es conserven.
+A **⚙ Ajustos › General**, **Cerca actualitzacions** busca una release més nova a GitHub i, si ho acceptes, substitueix `MinecraftGadgets.exe` i el torna a engegar. Els ajustos es conserven.
 
 ## Requisits
 
@@ -46,7 +46,9 @@ A la pestanya de pesca, el botó **⚙** obre els ajustos, on **Cerca actualitza
 
 ## Ús
 
-Obre `MinecraftGadgets.exe` (de Releases) o `python diners.py`. Pesca: posa't davant de l'aigua amb una canya a la mà i prem **▶ Activa la pesca**. Clicker: obre la pestanya **Clicker**, tria les opcions i prem la tecla d'activació.
+Obre `MinecraftGadgets.exe` (de Releases) o `python diners.py`. Pesca: posa't davant de l'aigua amb una canya a la mà i prem **▶ Activa la pesca** o la tecla d'activació (per defecte `6`). Clicker: obre la pestanya **Clicker**, tria les opcions a **⚙ Ajustos › Clicker** i prem la tecla d'activació. La mateixa tecla fa anar la pestanya que tens oberta; la pesca i el clicker no van mai alhora.
+
+A **⚙ Ajustos › General** també hi ha l'idioma (català, castellà o anglès; per defecte, el de Windows), l'escala de la interfície del joc (la fan servir les dues proteccions d'eina) i *sempre al davant*.
 
 `python pesca.py prova` fa un sol llançament de prova i diu si ha trobat el suro. `python clicker.py prova` comprova el comptador, el límit i la velocitat dels clics.
 
