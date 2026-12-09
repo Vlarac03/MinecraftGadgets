@@ -40,6 +40,7 @@ TEXTOS = {
     "clicker": ("Clicker", "Clicker", "Clicker"),
     "ajustos": ("⚙ Ajustos", "⚙ Ajustes", "⚙ Settings"),
     "general": ("General", "General", "General"),
+    "antiafk": ("Anti-AFK", "Anti-AFK", "Anti-AFK"),
 
     # tauler de diners
     "per_hora": ("{d} / hora", "{d} / hora", "{d} / hour"),
@@ -136,8 +137,8 @@ TEXTOS = {
                     "El mínimo debe ser menor que el máximo (y más de 1 s).",
                     "The minimum must be lower than the maximum (and over 1 s)."),
     "desat": ("Desat.", "Guardado.", "Saved."),
-    "protegir_canya": ("🛡 Parar abans que la canya es trenqui", "🛡 Parar antes de que la caña se rompa",
-                       "🛡 Stop before the rod breaks"),
+    "protegir_eina": ("Parar abans que l'eina es trenqui", "Parar antes de que la herramienta se rompa",
+                      "Stop before the tool breaks"),
     "per_defecte": ("Per defecte", "Por defecto", "Defaults"),
     "desa": ("Desa", "Guardar", "Save"),
 
@@ -239,8 +240,6 @@ TEXTOS = {
     "joc": ("Només al joc", "Solo en el juego", "Game only"),
     "com_clica": ("Com clica", "Cómo clica", "How it clicks"),
     "mantingut": ("Mantingut (minar)", "Mantenido (minar)", "Held (mining)"),
-    "camera": ("Moure la càmera (anti-AFK)", "Mover la cámara (anti-AFK)", "Move the camera (anti-AFK)"),
-    "durab": ("Parar si l'eina es trenca", "Parar si la herramienta se rompe", "Stop if the tool breaks"),
     "r_esq": ("Clic esq.", "Clic izq.", "Left click"),
     "r_dret": ("Clic dret", "Clic der.", "Right click"),
     "r_mig": ("Clic mig", "Clic central", "Middle click"),
@@ -254,14 +253,14 @@ TEXTOS = {
 • Posa el cursor on vulguis clicar i prem la tecla d'activació (per defecte 6). Pot ser una tecla o un botó del ratolí (dret, del mig o els laterals). Funciona encara que la finestra activa sigui una altra, com el joc.
 • La mateixa tecla engega i atura la pesca quan ets a la pestanya Pesca. La pesca i el clicker no poden anar alhora.
 • Mode «Mantenir»: clica mentre tens la tecla premuda. Mode «Toggle»: prem un cop per engegar i un altre per aturar.
-• La resta es tria a ⚙ Ajustos > Clicker:
+• «Com clica» és a la pestanya, sota el mode; la resta es tria a ⚙ Ajustos > Clicker:
 • «Aturar a»: s'atura sol després de N clics (0 = sense límit). El comptador torna a 0 cada vegada que engega.
 • On clica: «a tot arreu» és un clic de veritat on hi ha el cursor, a qualsevol finestra. «Només al joc» clica dins de Minecraft encara que tinguis una altra finestra al davant, sense tocar el ratolí (cal F3 + P al joc i que la finestra no estigui minimitzada).
 • Què clica: botó esquerre, del mig o dret del ratolí, o una tecla del teclat.
 • Per canviar una tecla, prem el seu botó i després la tecla o el botó del ratolí nou (Esc cancel·la).
 • «Com clica»: «Clics» fa clics repetits; «Mantingut (minar)» deixa el botó (o la tecla) premut tota l'estona, com per minar, i el deixa anar en aturar. En mode «Toggle», a més, el deixa anar i el torna a prémer cada minut per si el joc l'ha perdut.
-• «Moure la càmera»: cada 30-60 s fa un cercle petit amb la càmera i la deixa on era, perquè el servidor no et vegi AFK (el rang és el de «Cercle de càmera» dels ajustos de Pesca). Només ho fa amb el joc al davant, i durant ~1 s va amb el ratolí.
-• «Parar si l'eina es trenca»: mira la barra de durabilitat de l'eina i para quan és ben vermella (~10 % o menys). La casella és «auto» (la que tens a la mà) o un número 1-9. Cal posar l'«Escala de la interfície» del joc a ⚙ Ajustos > General. Si no pot veure l'eina (joc minimitzat, menú obert, HUD amagada o escala mal posada), també para i diu què fer.
+• Cercle de càmera (⚙ Ajustos > Anti-AFK, val per a la pesca i el clicker): cada 30-60 s fa un cercle petit amb la càmera i la deixa on era, perquè el servidor no et vegi AFK. Mentre clica, només ho fa amb el joc al davant, i durant ~1 s va amb el ratolí.
+• «Parar abans que l'eina es trenqui» (⚙ Ajustos > General, val per a la pesca i el clicker): mira la barra de durabilitat de l'eina i para quan és ben vermella (~10 % o menys). Al clicker, la casella és «auto» (la que tens a la mà) o un número 1-9. Cal posar l'«Escala de la interfície» del joc a General. Si no pot veure l'eina (joc minimitzat, menú obert, HUD amagada o escala mal posada), també para i diu què fer.
 • STOP l'atura de seguida.
 
 Alguns servidors no permeten els autoclickers: comprova'n les normes.""",
@@ -270,14 +269,14 @@ Alguns servidors no permeten els autoclickers: comprova'n les normes.""",
 • Pon el cursor donde quieras clicar y pulsa la tecla de activación (por defecto 6). Puede ser una tecla o un botón del ratón (derecho, central o laterales). Funciona aunque la ventana activa sea otra, como el juego.
 • La misma tecla activa y detiene la pesca cuando estás en la pestaña Pesca. La pesca y el clicker no pueden ir a la vez.
 • Modo «Mantener»: clica mientras tienes la tecla pulsada. Modo «Toggle»: pulsa una vez para activar y otra para detener.
-• El resto se elige en ⚙ Ajustes > Clicker:
+• «Cómo clica» está en la pestaña, debajo del modo; el resto se elige en ⚙ Ajustes > Clicker:
 • «Parar a los»: se detiene solo después de N clics (0 = sin límite). El contador vuelve a 0 cada vez que se activa.
 • Dónde clica: «en todas partes» es un clic de verdad donde está el cursor, en cualquier ventana. «Solo en el juego» clica dentro de Minecraft aunque tengas otra ventana delante, sin tocar el ratón (hace falta F3 + P en el juego y que la ventana no esté minimizada).
 • Qué pulsa: botón izquierdo, central o derecho del ratón, o una tecla del teclado.
 • Para cambiar una tecla, pulsa su botón y después la tecla o el botón del ratón nuevo (Esc cancela).
 • «Cómo clica»: «Clics» hace clics repetidos; «Mantenido (minar)» deja el botón (o la tecla) pulsado todo el rato, como para minar, y lo suelta al detenerse. En modo «Toggle», además, lo suelta y lo vuelve a pulsar cada minuto por si el juego lo ha perdido.
-• «Mover la cámara»: cada 30-60 s hace un círculo pequeño con la cámara y la deja donde estaba, para que el servidor no te vea AFK (el rango es el de «Círculo de cámara» de los ajustes de Pesca). Solo lo hace con el juego delante, y durante ~1 s usa el ratón.
-• «Parar si la herramienta se rompe»: mira la barra de durabilidad de la herramienta y para cuando es bien roja (~10 % o menos). La casilla es «auto» (la que tienes en la mano) o un número 1-9. Hay que poner la «Escala de interfaz» del juego en ⚙ Ajustes > General. Si no puede ver la herramienta (juego minimizado, menú abierto, HUD oculta o escala mal puesta), también para y dice qué hacer.
+• Círculo de cámara (⚙ Ajustes > Anti-AFK, vale para la pesca y el clicker): cada 30-60 s hace un círculo pequeño con la cámara y la deja donde estaba, para que el servidor no te vea AFK. Mientras clica, solo lo hace con el juego delante, y durante ~1 s usa el ratón.
+• «Parar antes de que la herramienta se rompa» (⚙ Ajustes > General, vale para la pesca y el clicker): mira la barra de durabilidad de la herramienta y para cuando es bien roja (~10 % o menos). En el clicker, la casilla es «auto» (la que tienes en la mano) o un número 1-9. Hay que poner la «Escala de interfaz» del juego en General. Si no puede ver la herramienta (juego minimizado, menú abierto, HUD oculta o escala mal puesta), también para y dice qué hacer.
 • STOP lo detiene enseguida.
 
 Algunos servidores no permiten los autoclickers: comprueba sus normas.""",
@@ -286,14 +285,14 @@ Algunos servidores no permiten los autoclickers: comprueba sus normas.""",
 • Put the cursor where you want to click and press the hotkey (6 by default). It can be a key or a mouse button (right, middle or side buttons). It works even when another window, like the game, is active.
 • The same key starts and stops fishing while you are on the Fishing tab. Fishing and the clicker can't run at the same time.
 • «Hold» mode: clicks while the key is held. «Toggle» mode: press once to start and again to stop.
-• Everything else is in ⚙ Settings > Clicker:
+• «How it clicks» is on the tab, under the mode; everything else is in ⚙ Settings > Clicker:
 • «Stop after»: stops by itself after N clicks (0 = no limit). The counter goes back to 0 every time it starts.
 • Where it clicks: «anywhere» is a real click at the cursor, in any window. «Game only» clicks inside Minecraft even with another window in front, without touching the mouse (needs F3 + P in game and the window not minimised).
 • What it clicks: left, middle or right mouse button, or a keyboard key.
 • To change a key, press its button and then the new key or mouse button (Esc cancels).
 • «How it clicks»: «Clicks» makes repeated clicks; «Held (mining)» keeps the button (or key) pressed the whole time, as for mining, and releases it when stopped. In «Toggle» mode it also releases and presses it again every minute in case the game lost it.
-• «Move the camera»: every 30-60 s makes a small camera circle and returns it where it was, so the server doesn't see you AFK (the range is the «Camera circle» one in the Fishing settings). Only with the game in front; for ~1 s it uses the mouse.
-• «Stop if the tool breaks»: watches the tool's durability bar and stops when it is deep red (~10 % or less). The slot is «auto» (the one in your hand) or a number 1-9. Set the game's «GUI Scale» in ⚙ Settings > General. If it can't see the tool (game minimised, a menu open, HUD hidden or wrong scale), it also stops and says what to do.
+• Camera circle (⚙ Settings > Anti-AFK, for both fishing and the clicker): every 30-60 s makes a small camera circle and returns it where it was, so the server doesn't see you AFK. While clicking, only with the game in front; for ~1 s it uses the mouse.
+• «Stop before the tool breaks» (⚙ Settings > General, for both fishing and the clicker): watches the tool's durability bar and stops when it is deep red (~10 % or less). In the clicker, the slot is «auto» (the one in your hand) or a number 1-9. Set the game's «GUI Scale» in General. If it can't see the tool (game minimised, a menu open, HUD hidden or wrong scale), it also stops and says what to do.
 • STOP stops it at once.
 
 Some servers don't allow autoclickers: check their rules."""),

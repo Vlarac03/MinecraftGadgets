@@ -33,7 +33,7 @@ CLIC_VK = {"esquerre": 0x01, "mig": 0x04, "dret": 0x02}
 
 # els ajustos de Pesca i del Clicker es desen junts (el Clicker, sota la clau «CLICKER»)
 CONFIG = os.path.join(CARPETA, "config.json")
-DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on", "durab", "fixa", "mantingut", "camera")
+DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on", "fixa", "mantingut")
 
 
 def llegeix_config():
@@ -90,7 +90,6 @@ class Clicker:
         self.on = "tot"            # o "joc": missatges a la finestra de Minecraft
         self.hwnd = None
         self.mantingut = False     # en lloc de clicar, manté el botó o la tecla premuts (minar)
-        self.camera = False        # cada 30-60 s fa un cercle petit amb la càmera (anti-AFK)
         self.prox_camera = 0.0
         self.cec = 0               # mirades seguides sense poder veure l'eina
         self.vista = 0             # casella vigilada a l'última mirada
@@ -98,7 +97,6 @@ class Clicker:
         self.premut = None         # la via amb què està premut ara ("msg" o "real")
         self.reprem = 0.0          # quan toca repetir la pulsació mantinguda
         self.refer = 0.0           # quan toca deixar-la anar i tornar a prémer (Toggle)
-        self.durab = False         # parar si la barra de durabilitat de l'eina és vermella
         self.fixa = 0              # casella de la barra d'objectes on és l'eina (1-9); 0 = la que tens a la mà
         # la tecla d'activació fa anar el que mana la pestanya: "clicker" o "pesca" (llavors només ho
         # demana amb peticio_pesca, i la finestra engega o atura la pesca)
@@ -130,12 +128,8 @@ class Clicker:
             for nom in ("vk", "vk_clic"):
                 if isinstance(d.get(nom), int) and 2 <= d[nom] < 0xFF:
                     setattr(self, nom, d[nom])
-            if isinstance(d.get("camera"), bool):
-                self.camera = d["camera"]
             if isinstance(d.get("mantingut"), bool):
                 self.mantingut = d["mantingut"]
-            if isinstance(d.get("durab"), bool):
-                self.durab = d["durab"]
             if isinstance(d.get("fixa"), int) and 0 <= d["fixa"] <= 9:
                 self.fixa = d["fixa"]
             if isinstance(d.get("cps"), (int, float)):
@@ -147,6 +141,10 @@ class Clicker:
 
     def ajustos(self):
         return {nom: getattr(self, nom) for nom in DESABLES}
+
+    def per_registre(self):
+        """Els ajustos que fa servir, també els generals (protegir l'eina i el cercle de càmera)."""
+        return {**self.ajustos(), "protegir": pesca.PROTEGIR, "camera": pesca.ACTIU["CAMERA"]}
 
     def desa_config(self):
         try:
@@ -169,7 +167,7 @@ class Clicker:
         self.recents.clear()
         self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
         self.joc, self.eina_abans = "", None
-        log.info("Clicker ENGEGAT %s", self.ajustos())
+        log.info("Clicker ENGEGAT %s", self.per_registre())
         self.clicant = True
 
     def atura(self, motiu="botó STOP"):
@@ -321,7 +319,7 @@ class Clicker:
                 abans = prem
                 proper = time.perf_counter()
             ara = time.perf_counter()
-            if self.clicant and self.durab and ara - mirat >= 0.5:
+            if self.clicant and pesca.PROTEGIR and ara - mirat >= 0.5:
                 mirat = ara
                 vermella = self.mira_eina()
                 if (vermella, self.vista) != self.eina_abans:
@@ -339,7 +337,7 @@ class Clicker:
             if self.clicant and ara - mirat_joc >= 0.5:
                 mirat_joc = ara
                 self.mira_joc()
-            if self.clicant and self.camera and time.time() >= self.prox_camera:
+            if self.clicant and pesca.ACTIU["CAMERA"] and time.time() >= self.prox_camera:
                 self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
                 self.mou_camera()
             if self.clicant and self.mantingut:
@@ -391,7 +389,7 @@ class Opcions(tk.Frame):
 
 
 class Pestanya:
-    """La pestanya «Clicker» de Minecraft Gadgets (estat, tecla, mode i STOP) i la secció «Clicker»
+    """La pestanya «Clicker» de Minecraft Gadgets (estat, tecla, mode, com clica i STOP) i la secció «Clicker»
     de ⚙ Ajustos (la resta d'opcions), dins de «pare_ajustos»."""
 
     def __init__(self, pare, pare_ajustos):
@@ -412,10 +410,12 @@ class Pestanya:
                               lambda pare: tk.Button(pare, command=lambda: self.canvia("vk"), padx=10, **BOTO))
         self.fila(f, 5, t("mode"), lambda pare: Opcions(pare, (("mantenir", t("mantenir")), ("commutar", t("toggle"))),
                                                           c.mode, lambda v: self.posa("mode", v)))
+        self.fila(f, 6, t("com_clica"), lambda pare: Opcions(
+            pare, ((False, t("clics")), (True, t("mantingut"))), c.mantingut, lambda v: self.posa("mantingut", v)))
         self.avis = tk.Label(f, anchor="w", justify="left", wraplength=330, **PETIT)
-        self.avis.grid(row=6, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        self.avis.grid(row=7, column=0, columnspan=2, sticky="w", pady=(8, 0))
         baix = tk.Frame(f, bg=FONS)
-        baix.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        baix.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         tk.Button(baix, text=t("ajuda"), width=9, **BOTO,
                   command=lambda: messagebox.showinfo(t("ajuda_titol"), t("ajuda_text"), parent=f)).pack(side="left")
         signa = tk.Label(baix, text="Developed by Vlarac", cursor="hand2",
@@ -424,7 +424,7 @@ class Pestanya:
         signa.bind("<Button-1>", lambda _: webbrowser.open("https://github.com/Vlarac03"))
         self.stop = tk.Button(f, text="⏹ STOP", command=c.atura, relief="flat", fg="#ffffff",
                               font=("Segoe UI", 11, "bold"), pady=4)
-        self.stop.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.stop.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(10, 0))
 
         self.cps = self.fila(aj, 0, t("cps"), lambda pare: tk.Entry(pare, **CAMP))
         self.limit = self.fila(aj, 1, t("limit"), lambda pare: tk.Entry(pare, **CAMP))
@@ -435,12 +435,6 @@ class Pestanya:
         self.b_vk_clic = tk.Button(aj, command=lambda: self.canvia("vk_clic"), padx=10, **BOTO)
         self.fila(aj, 4, t("on_clica"), lambda pare: Opcions(pare, (("tot", t("tot")), ("joc", t("joc"))),
                                                                c.on, lambda v: self.posa("on", v)))
-        self.fila(aj, 5, t("com_clica"), lambda pare: Opcions(
-            pare, ((False, t("clics")), (True, t("mantingut"))), c.mantingut, lambda v: self.posa("mantingut", v)))
-        self.fila(aj, 6, t("camera"), lambda pare: Opcions(
-            pare, ((False, t("no")), (True, t("si"))), c.camera, lambda v: self.posa("camera", v)))
-        self.fila(aj, 7, t("durab"), lambda pare: Opcions(
-            pare, ((False, t("no")), (True, t("si"))), c.durab, lambda v: self.posa("durab", v)))
         self.l_eina = tk.Label(aj, text=t("casella"), anchor="w", **TEXT)
         self.casella = tk.Entry(aj, **CAMP)
         for camp in (self.cps, self.limit, self.casella):
@@ -508,7 +502,7 @@ class Pestanya:
         self.ara.config(text="—" if c.mantingut else str(c.per_segon()))
         self.b_vk.config(text=t("prem") if self.canviant == "vk" else nom_tecla(c.vk))
         self.b_vk_clic.config(text=t("prem") if self.canviant == "vk_clic" else nom_tecla(c.vk_clic))
-        for etiqueta, camp, r, veure in ((self.l_eina, self.casella, 8, c.durab),
+        for etiqueta, camp, r, veure in ((self.l_eina, self.casella, 8, pesca.PROTEGIR),
                                          (self.l_vk_clic, self.b_vk_clic, 3, c.boto == "tecla")):
             if veure:
                 etiqueta.grid(row=r, column=0, sticky="w", padx=(0, 16), pady=2)
@@ -530,7 +524,7 @@ class Pestanya:
             text = t("mante_joc" if c.on == "joc" else "mante_cursor", k=k)
         else:
             text = t("toggle_clics", k=k)
-        if c.clicant and c.durab and c.vista:   # perquè es vegi que la protecció funciona
+        if c.clicant and pesca.PROTEGIR and c.vista:   # perquè es vegi que la protecció funciona
             text = t("vigilant_eina", n=c.vista) + text
         self.avis.config(text=text)
         self.f.after(100, self.pinta)

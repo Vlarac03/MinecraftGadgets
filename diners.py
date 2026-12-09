@@ -57,6 +57,8 @@ def carrega_config():
         escala = desat.get("ESCALA", (desat.get("CLICKER") or {}).get("escala"))   # fins a la v2.7, era del Clicker
         if isinstance(escala, int) and 1 <= escala <= 8:
             pesca.ESCALA = escala
+        # fins a la v2.8.0, la protecció era a part per a la canya i per al clicker: si n'hi havia una, queda
+        pesca.PROTEGIR = bool(desat.get("PROTEGIR")) or (desat.get("CLICKER") or {}).get("durab") is True
     except (OSError, ValueError, AttributeError, TypeError):
         return                     # sense fitxer o fitxer espatllat: valors per defecte
     try:
@@ -66,7 +68,6 @@ def carrega_config():
                 setattr(pesca, nom, (a, b))
         pesca.ACTIU.update({k: bool(v) for k, v in desat.get("ACTIU", {}).items() if k in pesca.ACTIU})
         pesca.INACTIU = ESPERA if desat.get("ESPERA", True) else 0
-        pesca.PROTEGIR = bool(desat.get("PROTEGIR", False))
     except (ValueError, KeyError, TypeError, AttributeError):
         pass                       # sense rangs desats o espatllats: valors per defecte
 
@@ -185,12 +186,14 @@ class App:
         clicker = Pestanya(arrel, seccions)
         self.clicker = clicker.c
         self.clicker.ocupat = lambda: self.fil is not None and self.fil.is_alive()
-        aj = {"pesca": self.ajustos_pesca(seccions), "clicker": clicker.aj, "general": self.ajustos_generals(seccions)}
+        # el que val per a la pesca i el clicker alhora va a General i Anti-AFK; Clicker només té el seu
+        aj = {"general": self.ajustos_generals(seccions), "antiafk": self.ajustos_antiafk(seccions),
+              "clicker": clicker.aj}
         for marc in aj.values():
             marc.grid(row=0, column=0, sticky="nsew")   # una sobre l'altra: la finestra no canvia de mida
-        Opcions(self.ajustos, [(nom, t(nom)) for nom in aj], "pesca",
+        Opcions(self.ajustos, [(nom, t(nom)) for nom in aj], "general",
                 lambda nom: aj[nom].tkraise()).grid(row=0, column=0, sticky="w", pady=(0, 10))
-        aj["pesca"].tkraise()
+        aj["general"].tkraise()
 
         pestanyes = tk.Frame(arrel, bg=FONS)
         pestanyes.grid(row=0, column=0, sticky="ew", pady=(0, 10))
@@ -264,8 +267,9 @@ class App:
         self.boto_pausa.config(text=t("continua") if pausat else t("pausa"))
         self.pinta()
 
-    def ajustos_pesca(self, pare):
-        """Secció «Pesca» de ⚙ Ajustos: quines accions anti-AFK es fan i cada quant (a l'atzar dins del rang)."""
+    def ajustos_antiafk(self, pare):
+        """Secció «Anti-AFK» de ⚙ Ajustos: quines accions es fan i cada quant (a l'atzar dins del rang).
+        El cercle de càmera val per a la pesca i el clicker; el pas i la venda, només per a la pesca."""
         w = tk.Frame(pare, bg=FONS)
         text = {"bg": FONS, "fg": "#e8e8e8", "font": ("Segoe UI", 11)}
         camps = {}
@@ -290,13 +294,6 @@ class App:
             row=3, column=0, columnspan=5, sticky="w", pady=(8, 0))
         avis = tk.Label(w, text=t("atzar"), anchor="w", justify="left", bg=FONS, fg="#8b8b8b", font=("Segoe UI", 8))
         avis.grid(row=4, column=0, columnspan=5, sticky="w", pady=(6, 0))
-        protegir = tk.BooleanVar(value=pesca.PROTEGIR)
-
-        def canvia_protegir():
-            pesca.PROTEGIR = protegir.get()   # el fil de la pesca ho mira abans de cada llançament
-            desa_config()
-        tk.Checkbutton(w, text=t("protegir_canya"), variable=protegir, command=canvia_protegir, **caixa).grid(
-            row=5, column=0, columnspan=5, sticky="w", pady=(10, 0))
 
         def desa():
             nous = {}
@@ -377,15 +374,20 @@ class App:
             desa_config()
         fila(2, t("davant"), Opcions(w, ((False, t("no")), (True, t("si"))), DAVANT, davant))
 
-        tk.Frame(w, bg="#333", height=1).grid(row=3, column=0, columnspan=2, sticky="ew", pady=(10, 8))
-        self.botons_registre(fila(4, t("registre"), tk.Frame(w, bg=FONS)))
+        def protegir(v):
+            pesca.PROTEGIR = v       # la pesca ho mira abans de cada llançament i el clicker cada 0,5 s
+            desa_config()
+        fila(3, t("protegir_eina"), Opcions(w, ((False, t("no")), (True, t("si"))), pesca.PROTEGIR, protegir))
+
+        tk.Frame(w, bg="#333", height=1).grid(row=4, column=0, columnspan=2, sticky="ew", pady=(10, 8))
+        self.botons_registre(fila(5, t("registre"), tk.Frame(w, bg=FONS)))
 
         # actualització de l'exe des de GitHub (els fils només deixen el resultat a «res»: Tk va al fil principal)
-        tk.Frame(w, bg="#333", height=1).grid(row=5, column=0, columnspan=2, sticky="ew", pady=(10, 8))
-        boto_act = fila(6, t("versio", v=actualitza.VERSION), tk.Button(w, text=t("cerca_act"), **BOTO))
+        tk.Frame(w, bg="#333", height=1).grid(row=6, column=0, columnspan=2, sticky="ew", pady=(10, 8))
+        boto_act = fila(7, t("versio", v=actualitza.VERSION), tk.Button(w, text=t("cerca_act"), **BOTO))
         estat_act = tk.Label(w, text="", anchor="w", justify="left", wraplength=330, bg=FONS, fg="#8b8b8b",
                              font=("Segoe UI", 8))
-        estat_act.grid(row=7, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        estat_act.grid(row=8, column=0, columnspan=2, sticky="w", pady=(4, 0))
         res = []
 
         def fil(feina, *args):
@@ -434,7 +436,7 @@ class App:
         def estat():
             c = self.clicker
             registre.log.info("Estat ara: %s · %s · %s · %s", "clicant" if c.clicant else "aturat",
-                              c.error or "sense avís", self.msg_pesca, c.ajustos())
+                              c.error or "sense avís", self.msg_pesca, c.per_registre())
 
         def fet(boto, text, abans):
             boto.config(text=text)
