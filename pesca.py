@@ -137,6 +137,18 @@ def capturar(hwnd):
         print("El Minecraft s'ha minimitzat: el torno a obrir darrere de les altres finestres.")
         user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
         time.sleep(1)
+    # amb dues pantalles de zoom diferent, un procés «system DPI» veu la finestra retallada: aquest fil la
+    # veu sencera (-4 = DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
+    user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+    user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+    abans = user32.SetThreadDpiAwarenessContext(-4)
+    try:
+        return _capturar(hwnd)
+    finally:
+        user32.SetThreadDpiAwarenessContext(abans)
+
+
+def _capturar(hwnd):
     r = wintypes.RECT()
     user32.GetClientRect(hwnd, ctypes.byref(r))
     w, h = r.right, r.bottom

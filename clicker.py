@@ -33,6 +33,7 @@ AJUDA = """Com funciona el Clicker
 • On clica: «a tot arreu» és un clic de veritat on hi ha el cursor, a qualsevol finestra. «Només al joc» clica dins de Minecraft encara que tinguis una altra finestra al davant, sense tocar el ratolí (cal F3 + P al joc i que la finestra no estigui minimitzada).
 • Què clica: botó esquerre, del mig o dret del ratolí, o una tecla del teclat.
 • Per canviar una tecla, prem el seu botó i després la tecla o el botó del ratolí nou (Esc cancel·la).
+• «Parar si l'eina es trenca»: mira la barra de durabilitat de l'eina a la barra d'objectes del joc i para el clicker quan és vermella (queda ~15 % o menys). Indica la casella (1-9) on tens l'eina i l'«Escala de la interfície» del joc (Opcions > Vídeo). Cal que la finestra del joc no estigui minimitzada i que no hi hagi cap menú obert.
 • STOP l'atura de seguida.
 
 Alguns servidors no permeten els autoclickers: comprova'n les normes."""
@@ -40,7 +41,7 @@ Alguns servidors no permeten els autoclickers: comprova'n les normes."""
 
 # els ajustos de Pesca i del Clicker es desen junts (el Clicker, sota la clau «CLICKER»)
 CONFIG = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "MinecraftGadgets", "config.json")
-DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on")
+DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on", "durab", "casella", "escala")
 
 
 def llegeix_config():
@@ -55,6 +56,19 @@ def escriu_config(dades):
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
     with open(CONFIG, "w", encoding="utf-8") as f:
         json.dump(dades, f)
+
+
+def eina_trencant(img, casella, escala):
+    """Cert si la barra de durabilitat de la casella de la barra d'objectes (1-9) és vermella.
+
+    Geometria de la GUI de Minecraft (escala = «Escala de la interfície»): la barra té 13x2 píxels
+    de GUI, sota l'objecte; el color va del verd (nou) al vermell (a punt de trencar-se).
+    Mira el primer píxel de la barra: vermell vol dir que queda ~15 % o menys.
+    """
+    w, h = img.size
+    x = w // 2 + (-91 + 3 + 20 * (casella - 1) + 2) * escala + escala // 2
+    r, g, b = img.getpixel((x, h - 6 * escala + escala // 2))
+    return r >= 40 and g < 0.3 * r and b < 0.3 * r   # sense barra o verda/groga: no
 
 
 RATOLI = {0x01: "Clic esq.", 0x02: "Clic dret", 0x04: "Clic mig", 0x05: "Ratolí 4", 0x06: "Ratolí 5"}
@@ -83,6 +97,9 @@ class Clicker:
         self.limit = 0             # 0 = sense límit
         self.on = "tot"            # o "joc": missatges a la finestra de Minecraft
         self.hwnd = None
+        self.durab = False         # parar si la barra de durabilitat de l'eina és vermella
+        self.casella = 1           # casella de la barra d'objectes on és l'eina (1-9)
+        self.escala = 2            # «Escala de la interfície» del joc
         self.error = ""
         self.vigila = True         # fals mentre es tria una tecla nova a la finestra
         self.capta = None          # funció que rep la tecla nova (mentre se'n tria una)
@@ -105,6 +122,12 @@ class Clicker:
             for nom in ("vk", "vk_clic"):
                 if isinstance(d.get(nom), int) and 2 <= d[nom] < 0xFF:
                     setattr(self, nom, d[nom])
+            if isinstance(d.get("durab"), bool):
+                self.durab = d["durab"]
+            if isinstance(d.get("casella"), int) and 1 <= d["casella"] <= 9:
+                self.casella = d["casella"]
+            if isinstance(d.get("escala"), int) and 1 <= d["escala"] <= 8:
+                self.escala = d["escala"]
             if isinstance(d.get("cps"), (int, float)):
                 self.cps = min(max(float(d["cps"]), 1), 100)
             if isinstance(d.get("limit"), int):
@@ -132,6 +155,19 @@ class Clicker:
 
     def atura(self):
         self.clicant = False
+
+    def eina_vermella(self):
+        """Mira la durabilitat a la finestra del joc (si no la troba o és minimitzada, no diu res)."""
+        try:
+            hwnd, _ = pesca.finestra_minecraft()
+        except SystemExit:
+            return False
+        if user32.IsIconic(hwnd):
+            return False
+        try:
+            return eina_trencant(pesca.capturar(hwnd), self.casella, self.escala)
+        except (OSError, IndexError):
+            return False
 
     def per_segon(self):
         ara = time.perf_counter()
@@ -168,6 +204,7 @@ class Clicker:
         abans = False
         proper = 0.0
         premudes = None
+        mirat = 0.0
         while True:
             if self.capta:
                 # la primera tecla que es prem de nou (el clic al botó «canvia» no compta: ja era premuda)
@@ -196,6 +233,11 @@ class Clicker:
                 abans = prem
                 proper = time.perf_counter()
             ara = time.perf_counter()
+            if self.clicant and self.durab and ara - mirat >= 1:
+                mirat = ara
+                if self.eina_vermella():
+                    self.atura()
+                    self.error = "Aturat: l'eina és a punt de trencar-se (la barra de durabilitat és vermella)."
             if self.clicant and ara >= proper:
                 interval = 1 / self.cps
                 # el joc mira algunes tecles i el botó dret un cop per tic (50 ms): un clic de 10 ms se li escapa
@@ -263,7 +305,6 @@ class Pestanya:
                                                     c.mode, lambda v: self.posa("mode", v)))
         self.cps = self.fila(6, "Clics per segon", lambda pare: tk.Entry(pare, **CAMP))
         self.limit = self.fila(7, "Aturar a (0 = mai)", lambda pare: tk.Entry(pare, **CAMP))
-        self.mostra_camps()
         for camp in (self.cps, self.limit):
             camp.bind("<KeyRelease>", lambda _: self.desa())
             camp.bind("<FocusOut>", lambda _: self.mostra_camps())
@@ -275,10 +316,23 @@ class Pestanya:
         self.fila(10, "On clica", lambda pare: Opcions(pare, (("tot", "A tot arreu"), ("joc", "Només al joc")),
                                                          c.on, lambda v: self.posa("on", v)))
 
+        self.fila(11, "Parar si l'eina es trenca", lambda pare: Opcions(
+            pare, ((False, "No"), (True, "Sí")), c.durab, lambda v: self.posa("durab", v)))
+        self.l_eina = tk.Label(f, text="Casella · escala GUI", anchor="w", **TEXT)
+        self.f_eina = tk.Frame(f, bg=FONS)
+        self.casella = tk.Entry(self.f_eina, **{**CAMP, "width": 3})
+        self.escala = tk.Entry(self.f_eina, **{**CAMP, "width": 3})
+        self.casella.pack(side="left", padx=(0, 4))
+        self.escala.pack(side="left")
+        for camp in (self.casella, self.escala):
+            camp.bind("<KeyRelease>", lambda _: self.desa())
+            camp.bind("<FocusOut>", lambda _: self.mostra_camps())
+        self.mostra_camps()
+
         self.avis = tk.Label(f, anchor="w", justify="left", wraplength=330, **PETIT)
-        self.avis.grid(row=11, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        self.avis.grid(row=13, column=0, columnspan=2, sticky="w", pady=(8, 0))
         baix = tk.Frame(f, bg=FONS)
-        baix.grid(row=12, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        baix.grid(row=14, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         tk.Button(baix, text="? Ajuda", width=9, command=lambda: messagebox.showinfo("Ajuda", AJUDA, parent=f),
                   **BOTO).pack(side="left")
         signa = tk.Label(baix, text="Developed by Vlarac", cursor="hand2",
@@ -287,7 +341,7 @@ class Pestanya:
         signa.bind("<Button-1>", lambda _: webbrowser.open("https://github.com/Vlarac03"))
         self.stop = tk.Button(f, text="⏹ STOP", command=c.atura, relief="flat", fg="#ffffff",
                               font=("Segoe UI", 11, "bold"), pady=4)
-        self.stop.grid(row=13, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.stop.grid(row=15, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         self.pinta()
 
     def fila(self, r, text, fer):
@@ -309,11 +363,17 @@ class Pestanya:
             self.c.limit = max(int(self.limit.get()), 0)
         except ValueError:
             pass
+        for camp, nom, maxim in ((self.casella, "casella", 9), (self.escala, "escala", 8)):
+            try:
+                setattr(self.c, nom, min(max(int(camp.get()), 1), maxim))
+            except ValueError:
+                pass
         self.c.desa_config()
 
     def mostra_camps(self):
         """En sortir del camp, hi deixa el valor que es fa servir de veritat."""
-        for camp, valor in ((self.cps, f"{self.c.cps:g}"), (self.limit, str(self.c.limit))):
+        for camp, valor in ((self.cps, f"{self.c.cps:g}"), (self.limit, str(self.c.limit)),
+                            (self.casella, str(self.c.casella)), (self.escala, str(self.c.escala))):
             camp.delete(0, "end")
             camp.insert(0, valor)
 
@@ -342,6 +402,12 @@ class Pestanya:
         self.ara.config(text=str(c.per_segon()))
         self.b_vk.config(text="prem…" if self.canviant == "vk" else nom_tecla(c.vk))
         self.b_vk_clic.config(text="prem…" if self.canviant == "vk_clic" else nom_tecla(c.vk_clic))
+        if c.durab:
+            self.l_eina.grid(row=12, column=0, sticky="w", padx=(0, 16), pady=2)
+            self.f_eina.grid(row=12, column=1, sticky="e", pady=2)
+        else:
+            self.l_eina.grid_remove()
+            self.f_eina.grid_remove()
         if c.boto == "tecla":
             self.l_vk_clic.grid(row=9, column=0, sticky="w", padx=(0, 16), pady=2)
             self.b_vk_clic.grid(row=9, column=1, sticky="e", pady=2)
