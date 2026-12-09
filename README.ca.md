@@ -12,7 +12,7 @@
 
 - **Pesca en segon pla.** Llegeix la finestra del joc amb `PrintWindow` i llança i recull amb missatges de finestra, així que pot tenir altres finestres al damunt.
 - **Picada amb el suro enfonsat del tot.** Troba el suro vermell al costat de la creu i recull només quan s'ha enfonsat del tot, amb un retard de reacció humà (uns 250 ms).
-- **Anti-AFK, tot a intervals aleatoris:** un petit cercle de càmera cada 30-60 s, un pas amb A/D cada 5-10 min i `/pesca sellall` cada 7-10 min. Els rangs es canvien a la pestanya **⚙ Ajustos** i es recorden. Les accions amb el ratolí esperen 3 s sense que es toqui el ratolí ni el teclat, i el cursor torna on era.
+- **Anti-AFK, tot a intervals aleatoris:** un petit cercle de càmera cada 30-60 s, un pas amb A/D cada 5-10 min i `/pesca sellall` cada 7-10 min. Amb el botó **⚙** es pot activar o desactivar cada acció, canviar-ne el rang de temps i treure l'espera de 3 s; els ajustos es recorden. Les accions amb el ratolí esperen 3 s sense que es toqui el ratolí ni el teclat, i el cursor torna on era.
 - **Tauler de guanys.** Segueix el xat a `latest.log` i mostra diners per hora, per minut i per peix, total venut, peixos pescats i venuts i l'última venda. Botons de pausa i reinici.
 - **Un sol botó** per activar i aturar la pesca automàtica.
 

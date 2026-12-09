@@ -47,7 +47,8 @@ CAMERA = (30, 60)    # s entre cercles de càmera
 PAS = (300, 600)     # s entre passos A/D
 VENDA = (420, 600)   # s entre cada /pesca sellall
 ORDRE = "/pesca sellall"
-INACTIU = 3          # s sense tocar ratolí ni teclat abans de prendre'ls
+INACTIU = 3          # s sense tocar ratolí ni teclat abans de prendre'ls (0: no espera)
+ACTIU = {"CAMERA": True, "PAS": True, "VENDA": True}  # quines accions anti-AFK es fan
 
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
@@ -270,15 +271,15 @@ def pescar(hwnd, parar=None, avisa=print):
     prox_venda = time.time() + random.uniform(*VENDA)
     while not parar.is_set():
         # entre llançaments: si el suro fos a l'aigua, moure la vista semblaria una picada
-        if time.time() >= prox_pas and inactiu() >= INACTIU:
+        if ACTIU["PAS"] and time.time() >= prox_pas and inactiu() >= INACTIU:
             al_davant(hwnd, pas)
             prox_pas = time.time() + random.uniform(*PAS)
             time.sleep(random.uniform(0.3, 0.6))
-        if time.time() >= prox_venda:  # la venda no espera: cada 7-10 min sí o sí
+        if ACTIU["VENDA"] and time.time() >= prox_venda:  # la venda no espera: cada 7-10 min sí o sí
             al_davant(hwnd, lambda: vendre(hwnd))
             prox_venda = time.time() + random.uniform(*VENDA)
             time.sleep(random.uniform(0.5, 1.0))
-        if time.time() >= prox_camera and inactiu() >= INACTIU:
+        if ACTIU["CAMERA"] and time.time() >= prox_camera and inactiu() >= INACTIU:
             al_davant(hwnd, cercle)
             prox_camera = time.time() + random.uniform(*CAMERA)
             time.sleep(random.uniform(0.3, 0.6))

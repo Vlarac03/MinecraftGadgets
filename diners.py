@@ -38,6 +38,7 @@ RANGS = [("CAMERA", "Cercle de càmera", "s", 1), ("PAS", "Pas A/D", "min", 60),
 
 
 DEFECTE = {nom: getattr(pesca, nom) for nom, *_ in RANGS}
+ESPERA = pesca.INACTIU               # s sense tocar res abans de la càmera i el pas, si s'espera
 
 
 def carrega_config():
@@ -49,6 +50,8 @@ def carrega_config():
             a, b = (float(x) for x in desat[nom])
             if 1 <= a <= b:
                 setattr(pesca, nom, (a, b))
+        pesca.ACTIU.update({k: bool(v) for k, v in desat.get("ACTIU", {}).items() if k in pesca.ACTIU})
+        pesca.INACTIU = ESPERA if desat.get("ESPERA", True) else 0
     except (OSError, ValueError, KeyError, TypeError):
         pass                       # sense fitxer o fitxer espatllat: valors per defecte
 
@@ -56,7 +59,8 @@ def carrega_config():
 def desa_config():
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
     with open(CONFIG, "w", encoding="utf-8") as f:
-        json.dump({nom: list(getattr(pesca, nom)) for nom, *_ in RANGS}, f)
+        json.dump({**{nom: list(getattr(pesca, nom)) for nom, *_ in RANGS},
+                   "ACTIU": pesca.ACTIU, "ESPERA": pesca.INACTIU > 0}, f)
 
 
 def diners(text):
@@ -147,6 +151,7 @@ class App:
         self.parar = threading.Event()
         self.msg_pesca = "Pesca automàtica aturada."
 
+        carrega_config()                 # abans de fer els ajustos, que mostren els valors desats
         arrel = tk.Tk()
         arrel.title("Minecraft Gadgets")
         # a l'exe, els fitxers afegits són a la carpeta temporal _MEIPASS
@@ -158,7 +163,8 @@ class App:
         arrel.resizable(False, False)
         self.w = tk.Frame(arrel, bg="#1e1e1e")   # la pestanya Pesca
         clicker = Pestanya(arrel)
-        ajustos = self.fer_ajustos(arrel)
+        self.ajustos = self.fer_ajustos(arrel)
+        self.ajustos.grid(row=1, column=0, sticky="nsew")   # a la casella de Pesca, a sota
         pestanyes = tk.Frame(arrel, bg="#1e1e1e")
         pestanyes.grid(row=0, column=0, sticky="w", pady=(0, 10))
         botons_p = {}
@@ -169,14 +175,13 @@ class App:
                 if n == nom:
                     marc.tkraise()  # totes dues a la mateixa casella: la finestra no canvia de mida
 
-        for nom, marc in (("Pesca", self.w), ("Clicker", clicker.f), ("⚙ Ajustos", ajustos)):
+        for nom, marc in (("Pesca", self.w), ("Clicker", clicker.f)):
             botons_p[nom] = (tk.Button(pestanyes, text=nom, command=lambda n=nom: mostra(n), relief="flat",
                                        activebackground="#444", font=("Segoe UI", 10, "bold"), width=9,
                                        bd=0, highlightthickness=0, takefocus=0), marc)
             botons_p[nom][0].pack(side="left", padx=(0, 4))
             marc.grid(row=1, column=0, sticky="nsew")
         self.w.columnconfigure(1, weight=1)
-        self.mostra = mostra
         mostra("Pesca")
         estil = {"bg": "#1e1e1e", "fg": "#e8e8e8", "font": ("Segoe UI", 11)}
         gran = {"bg": "#1e1e1e", "fg": "#7ee787", "font": ("Segoe UI", 18, "bold")}
@@ -204,14 +209,13 @@ class App:
         self.boto_pausa = tk.Button(botons, text="⏸ Pausa", command=self.pausa, **boto)
         self.boto_pausa.pack(side="left", padx=(0, 6))
         tk.Button(botons, text="Reinicia", command=self.reinicia, **boto).pack(side="left", padx=(0, 6))
-        tk.Button(botons, text="⚙", command=lambda: self.mostra("⚙ Ajustos"), relief="flat", bg="#333", fg="#e8e8e8",
+        tk.Button(botons, text="⚙", command=self.ajustos.tkraise, relief="flat", bg="#333", fg="#e8e8e8",
                   activebackground="#444", width=3).pack(side="left")
         signa = tk.Label(self.w, text="Developed by Vlarac", cursor="hand2",
                          bg="#1e1e1e", fg="#6e7681", font=("Segoe UI", 8, "underline"))
         signa.grid(row=8, column=1, sticky="e", pady=(6, 0))
         signa.bind("<Button-1>", lambda _: webbrowser.open("https://github.com/Vlarac03"))
 
-        carrega_config()
         self.obrir(final=True)
         self.actualitza()
         self.w.mainloop()
@@ -227,15 +231,20 @@ class App:
         self.pinta()
 
     def fer_ajustos(self, pare):
-        """Pestanya per triar cada quant es fa cada acció anti-AFK (mínim i màxim, a l'atzar entremig)."""
+        """Ajustos de Pesca (botó ⚙): quines accions anti-AFK es fan i cada quant (a l'atzar dins del rang)."""
         fons = "#1e1e1e"
         w = tk.Frame(pare, bg=fons)
         text = {"bg": fons, "fg": "#e8e8e8", "font": ("Segoe UI", 11)}
-        tk.Label(w, text="Cada quant es fa cada acció", font=("Segoe UI", 13, "bold"), bg=fons,
+        tk.Label(w, text="⚙ Ajustos de la pesca", font=("Segoe UI", 13, "bold"), bg=fons,
                  fg="#7ee787").grid(row=0, column=0, columnspan=5, sticky="w", pady=(0, 8))
         camps = {}
+        caixa = {"bg": fons, "fg": "#e8e8e8", "selectcolor": "#333", "activebackground": fons,
+                 "activeforeground": "#e8e8e8", "font": ("Segoe UI", 11), "anchor": "w", "cursor": "hand2"}
+        actius = {}
         for i, (nom, etiqueta, unitat, factor) in enumerate(RANGS, start=1):
-            tk.Label(w, text=etiqueta, anchor="w", **text).grid(row=i, column=0, sticky="w", padx=(0, 16), pady=3)
+            actius[nom] = tk.BooleanVar(value=pesca.ACTIU[nom])
+            tk.Checkbutton(w, text=etiqueta, variable=actius[nom], **caixa).grid(
+                row=i, column=0, sticky="w", padx=(0, 16), pady=3)
             parell = []
             for j, valor in enumerate(getattr(pesca, nom)):
                 e = tk.Entry(w, **CAMP)
@@ -245,9 +254,14 @@ class App:
             tk.Label(w, text="a", **text).grid(row=i, column=2, padx=4)
             tk.Label(w, text=unitat, **text).grid(row=i, column=4, sticky="w", padx=(6, 0))
             camps[nom] = (parell, factor)
-        avis = tk.Label(w, text="Cada vegada tria un temps a l'atzar dins del rang.", anchor="w",
-                        bg=fons, fg="#8b8b8b", font=("Segoe UI", 8))
-        avis.grid(row=4, column=0, columnspan=5, sticky="w", pady=(8, 0))
+        espera = tk.BooleanVar(value=pesca.INACTIU > 0)
+        tk.Checkbutton(w, text=f"Càmera i pas: esperar {ESPERA} s sense que toquis\nel ratolí ni el teclat",
+                       variable=espera, justify="left", **caixa).grid(row=4, column=0, columnspan=5, sticky="w",
+                                                                       pady=(8, 0))
+        avis = tk.Label(w, text="Cada vegada tria un temps a l'atzar dins del rang. Sense esperar,\n"
+                                "la càmera i el pas es fan encara que estiguis fent servir el ratolí.",
+                        anchor="w", justify="left", bg=fons, fg="#8b8b8b", font=("Segoe UI", 8))
+        avis.grid(row=5, column=0, columnspan=5, sticky="w", pady=(6, 0))
 
         def desa():
             nous = {}
@@ -263,17 +277,23 @@ class App:
                 nous[nom] = (a, b)
             for nom, rang in nous.items():
                 setattr(pesca, nom, rang)   # pesca.py els llegeix cada vegada que programa la propera
+            pesca.ACTIU.update({nom: v.get() for nom, v in actius.items()})
+            pesca.INACTIU = ESPERA if espera.get() else 0
             desa_config()
             avis.config(text="Desat.", fg="#7ee787")
-            self.mostra("Pesca")
+            self.w.tkraise()
 
         def defecte():
             for nom, (parell, factor) in camps.items():
                 for e, valor in zip(parell, DEFECTE[nom]):
                     e.delete(0, "end")
                     e.insert(0, f"{valor / factor:g}")
+            for v in actius.values():
+                v.set(True)
+            espera.set(True)
         baix = tk.Frame(w, bg=fons)
-        baix.grid(row=5, column=0, columnspan=5, sticky="ew", pady=(10, 0))
+        baix.grid(row=6, column=0, columnspan=5, sticky="ew", pady=(10, 0))
+        tk.Button(baix, text="← Enrere", command=lambda: self.w.tkraise(), width=9, **BOTO).pack(side="left", padx=(0, 6))
         tk.Button(baix, text="Per defecte", command=defecte, width=11, **BOTO).pack(side="left")
         tk.Button(baix, text="Desa", command=desa, relief="flat", bg="#238636", activebackground="#2ea043",
                   fg="#ffffff", font=("Segoe UI", 10, "bold"), width=9, cursor="hand2").pack(side="right")
