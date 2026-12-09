@@ -1,0 +1,336 @@
+"""Pesca AFK per a Minecraft (Java), en segon pla.
+
+Captura la finestra del Minecraft encara que estigui tapada per una altra i li
+envia els clics directament, sense moure el ratolí.
+
+Com detecta el peix: després de llançar, busca el vermell nou que ha aparegut
+(el suro) i el segueix. Quan pica, el suro s'enfonsa sota l'aigua i el vermell
+desapareix almenys 0,4 s seguits (les bombolles del peix que s'acosta el tapen
+menys estona). Llavors espera un temps de reacció humà aleatori i
+recull.
+
+Ús:
+  python -m pip install pillow
+  1. Al Minecraft prem F3+P (que no es posi en pausa quan no és al davant).
+  2. Canya a la mà, mirant l'aigua des d'a prop (el suro ha de ser ben visible).
+     No moguis la càmera mentre pesca.
+  3. python pesca.py          -> pesca
+     python pesca.py prova    -> llança un cop, desa abans.png i despres.png
+                                 i diu si ha vist el suro
+  No minimitzis el Minecraft (minimitzat no dibuixa res): tapa'l amb una
+  altra finestra. Atura'l amb Ctrl+C a la consola.
+
+Cada 30 s - 1 min fa un cercle petit amb la càmera, cada 5-10 min un pas a
+l'esquerra (A) i un a la dreta (D), i cada 7-10 min obre el xat (T) i escriu
+/pesca sellall. El joc no accepta tecles ni càmera en segon
+pla, així que el porta al davant ~1 s i torna a la finestra on eres: el que
+escriguis just en aquell moment va al Minecraft.
+"""
+import ctypes
+import math
+import random
+import statistics
+import sys
+import threading
+import time
+from ctypes import wintypes
+
+from PIL import Image
+
+RADI = 60            # px al voltant del suro on el busquem a cada foto
+CAIGUDA = 0.1        # suro enfonsat del tot: menys del 10 % del vermell normal
+# segons seguits amb el suro enfonsat per dir que pica: les bombolles del peix
+# que s'acosta el tapen fins a ~0,35 s; una picada el deixa a sota ~0,7 s
+ENFONSAT_MIN = 0.4
+ESPERA_MAX = 45      # s sense picar -> recull i torna a llançar
+CAMERA = (30, 60)    # s entre cercles de càmera
+PAS = (300, 600)     # s entre passos A/D
+VENDA = (420, 600)   # s entre cada /pesca sellall
+ORDRE = "/pesca sellall"
+INACTIU = 3          # s sense tocar ratolí ni teclat abans de prendre'ls
+
+user32 = ctypes.windll.user32
+gdi32 = ctypes.windll.gdi32
+user32.SetProcessDPIAware()
+
+
+def reaccio():
+    """Temps de reacció humà en segons, comptat des que el suro s'enfonsa:
+    mitjana 250 ms, entre 160 i 420 ms."""
+    ms = random.gauss(250, 45)
+    return min(max(ms, 160), 420) / 1000
+
+
+def es_vermell(p):
+    # relatiu i no absolut: el suro de nit o a l'ombra és vermell fosc.
+    # r > 2,6·g: a l'alba el terra i la vora del món fan r ~ 2·g, el suro r >= 2,5·g
+    r, g, b = p[:3]
+    return r > 60 and r > 2.6 * g and r > 1.8 * b
+
+
+def punts_vermells(img, caixa, pas=1, fons=None):
+    """Píxels vermells dins la caixa; amb fons, només els que no ho eren al fons."""
+    x0, y0, x1, y1 = caixa
+    px = img.load()
+    pf = fons.load() if fons else None
+    return [(x, y) for x in range(max(x0, 0), min(x1, img.width), pas)
+            for y in range(max(y0, 0), min(y1, img.height), pas)
+            if es_vermell(px[x, y]) and not (pf and es_vermell(pf[x, y]))]
+
+
+def buscar_suro(abans, despres):
+    """(x, y) del vermell que ha aparegut en llançar (el suro), o None.
+
+    Comparar amb la imatge d'abans ignora el vermell fix: cors, llibres, xat...
+    """
+    w, h = despres.size
+    # només a prop de la creu (el suro hi cau al davant, una mica per sobre);
+    # lluny hi ha torxes, xat, cors i la vora del món, que es mou
+    zona = (int(w * 0.3), int(h * 0.2), int(w * 0.7), int(h * 0.65))
+    punts = punts_vermells(despres, zona, 2, abans)
+    if len(punts) < 2:
+        return None
+    # la mediana ignora algun píxel vermell solt lluny del suro
+    return statistics.median(p[0] for p in punts), statistics.median(p[1] for p in punts)
+
+
+def mesura(img, lloc, fons):
+    """(píxels vermells nous respecte al fons, posició mitjana) al voltant del suro.
+
+    El fons és la foto d'abans de llançar: així el vermell que ja hi era (terra
+    amb llum d'alba, flors...) no compta, i quan el suro s'enfonsa queda a 0.
+    """
+    x, y = int(lloc[0]), int(lloc[1])
+    punts = punts_vermells(img, (x - RADI, y - RADI, x + RADI, y + RADI), fons=fons)
+    if not punts:
+        return 0, lloc
+    return len(punts), (statistics.mean(p[0] for p in punts), statistics.mean(p[1] for p in punts))
+
+
+def finestra_minecraft():
+    trobades = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def mirar(hwnd, _):
+        titol = ctypes.create_unicode_buffer(256)
+        classe = ctypes.create_unicode_buffer(64)
+        user32.GetWindowTextW(hwnd, titol, 256)
+        user32.GetClassNameW(hwnd, classe, 64)
+        # SDL_app (26.x) o GLFW30 (versions antigues): així no agafa el launcher,
+        # un navegador ni la finestra auxiliar amagada del joc
+        if (classe.value in ("SDL_app", "GLFW30") and titol.value.startswith("Minecraft")
+                and user32.IsWindowVisible(hwnd)):
+            trobades.append((hwnd, titol.value))
+        return True
+
+    user32.EnumWindows(mirar, 0)
+    if not trobades:
+        sys.exit("No trobo la finestra del joc Minecraft. És obert?")
+    return trobades[0]
+
+
+def capturar(hwnd):
+    """Imatge de la finestra encara que estigui tapada (no si està minimitzada)."""
+    if user32.IsIconic(hwnd):
+        # minimitzat no dibuixa res: el restaurem sense posar-lo al davant
+        print("El Minecraft s'ha minimitzat: el torno a obrir darrere de les altres finestres.")
+        user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
+        time.sleep(1)
+    r = wintypes.RECT()
+    user32.GetClientRect(hwnd, ctypes.byref(r))
+    w, h = r.right, r.bottom
+    dc = user32.GetDC(hwnd)
+    mem = gdi32.CreateCompatibleDC(dc)
+    bmp = gdi32.CreateCompatibleBitmap(dc, w, h)
+    gdi32.SelectObject(mem, bmp)
+    user32.PrintWindow(hwnd, mem, 3)  # 3 = només l'interior + contingut de la GPU
+    info = (ctypes.c_uint32 * 10)(40, w, -h, 1 | (32 << 16), 0, 0, 0, 0, 0, 0)  # BITMAPINFOHEADER
+    buf = ctypes.create_string_buffer(w * h * 4)
+    gdi32.GetDIBits(mem, bmp, 0, h, buf, info, 0)
+    gdi32.DeleteObject(bmp)
+    gdi32.DeleteDC(mem)
+    user32.ReleaseDC(hwnd, dc)
+    return Image.frombuffer("RGB", (w, h), buf, "raw", "BGRX", 0, 1)
+
+
+def clic(hwnd):
+    """Clic dret enviat a la finestra, sense tocar el ratolí de veritat."""
+    user32.SendMessageW(hwnd, 0x0204, 0x0002, 0)   # WM_RBUTTONDOWN
+    time.sleep(random.uniform(0.04, 0.11))         # un clic humà no és instantani
+    user32.SendMessageW(hwnd, 0x0205, 0, 0)        # WM_RBUTTONUP
+
+
+class _Punt(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+class _UltimaEntrada(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+
+
+def inactiu():
+    """Segons des que l'usuari ha tocat el ratolí o el teclat per última vegada."""
+    e = _UltimaEntrada(ctypes.sizeof(_UltimaEntrada))
+    user32.GetLastInputInfo(ctypes.byref(e))
+    return ((ctypes.windll.kernel32.GetTickCount() - e.dwTime) & 0xFFFFFFFF) / 1000
+
+
+def al_davant(hwnd, accio):
+    """Porta el joc al davant, fa l'acció amb ratolí/teclat reals i torna on eres."""
+    abans = user32.GetForegroundWindow()
+    cursor = _Punt()
+    user32.GetCursorPos(ctypes.byref(cursor))
+    user32.mouse_event(0x0001, 0, 0, 0, 0)  # entrada nostra: Windows ens deixa canviar de finestra
+    user32.SetForegroundWindow(hwnd)
+    time.sleep(0.3)
+    # clic esquerre perquè el joc agafi el ratolí (mirant l'aigua no trenca res)
+    user32.mouse_event(0x0002, 0, 0, 0, 0)
+    time.sleep(random.uniform(0.04, 0.1))
+    user32.mouse_event(0x0004, 0, 0, 0, 0)
+    time.sleep(0.2)
+    accio()
+    time.sleep(0.2)
+    if abans and abans != hwnd:
+        user32.SetForegroundWindow(abans)
+        time.sleep(0.1)
+        user32.SetCursorPos(cursor.x, cursor.y)  # el joc el deixa al mig de la seva finestra
+
+
+def cercle():
+    """Cercle petit amb la càmera que acaba exactament on havia començat."""
+    radi, passos = random.uniform(25, 50), random.randint(20, 30)
+    sentit = random.choice((1, -1))
+    ant = (0, 0)
+    for i in range(1, passos + 1):
+        a = sentit * 2 * math.pi * i / passos
+        # punts del cercle passant per l'origen; arrodonits, la suma de moviments és 0
+        p = (round(radi * math.cos(a) - radi), round(radi * math.sin(a)))
+        user32.mouse_event(0x0001, p[0] - ant[0], p[1] - ant[1], 0, 0)
+        ant = p
+        time.sleep(random.uniform(0.02, 0.04))
+
+
+def tecla(vk, scan, segons):
+    user32.keybd_event(vk, scan, 0, 0)
+    time.sleep(segons)
+    user32.keybd_event(vk, scan, 0x0002, 0)  # KEYEVENTF_KEYUP
+
+
+def pas():
+    """Un pas a l'esquerra i el mateix a la dreta, per tornar al lloc."""
+    t = random.uniform(0.12, 0.22)
+    tecla(0x41, 0x1E, t)  # A
+    time.sleep(random.uniform(0.15, 0.35))
+    tecla(0x44, 0x20, t)  # D
+
+
+def vendre(hwnd):
+    """Obre el xat amb T, escriu l'ordre com una persona i prem Enter."""
+    tecla(0x54, 0x14, random.uniform(0.05, 0.1))  # T
+    time.sleep(random.uniform(0.4, 0.7))
+    for c in ORDRE:
+        user32.SendMessageW(hwnd, 0x0102, ord(c), 0)  # WM_CHAR
+        time.sleep(random.uniform(0.05, 0.15))
+    time.sleep(random.uniform(0.2, 0.4))
+    tecla(0x0D, 0x1C, random.uniform(0.04, 0.08))  # Enter
+
+
+def llancar(hwnd):
+    """Llança i torna on és el suro, o None si no l'ha vist aparèixer."""
+    abans = capturar(hwnd)
+    clic(hwnd)
+    time.sleep(random.uniform(2.0, 2.6))  # que el suro caigui i s'aturi (a 1-1,3 s encara es mou i falla)
+    despres = capturar(hwnd)
+    return buscar_suro(abans, despres), abans, despres
+
+
+def prova(hwnd):
+    lloc, abans, despres = llancar(hwnd)
+    abans.save("abans.png")
+    despres.save("despres.png")
+    if lloc is None:
+        print("NO he vist el suro. Mira abans.png i despres.png: si la canya no s'ha "
+              "llançat, el joc no accepta clics en segon pla.")
+    else:
+        n, centre = mesura(despres, lloc, abans)
+        print(f"Suro vist a {centre[0]:.0f},{centre[1]:.0f}: {n} px vermells.")
+    clic(hwnd)  # recull
+
+
+def pescar(hwnd, parar=None, avisa=print):
+    """Pesca fins que s'activa parar (l'app) o Ctrl+C (consola).
+
+    avisa rep cada missatge d'estat (a la consola, print; a l'app, la barra d'estat).
+    """
+    parar = parar or threading.Event()
+    avisa("Pescant.")
+    peixos = fallades = 0
+    prox_camera = time.time() + random.uniform(*CAMERA)
+    prox_pas = time.time() + random.uniform(*PAS)
+    prox_venda = time.time() + random.uniform(*VENDA)
+    while not parar.is_set():
+        # entre llançaments: si el suro fos a l'aigua, moure la vista semblaria una picada
+        if time.time() >= prox_pas and inactiu() >= INACTIU:
+            al_davant(hwnd, pas)
+            prox_pas = time.time() + random.uniform(*PAS)
+            time.sleep(random.uniform(0.3, 0.6))
+        if time.time() >= prox_venda:  # la venda no espera: cada 7-10 min sí o sí
+            al_davant(hwnd, lambda: vendre(hwnd))
+            prox_venda = time.time() + random.uniform(*VENDA)
+            time.sleep(random.uniform(0.5, 1.0))
+        if time.time() >= prox_camera and inactiu() >= INACTIU:
+            al_davant(hwnd, cercle)
+            prox_camera = time.time() + random.uniform(*CAMERA)
+            time.sleep(random.uniform(0.3, 0.6))
+        lloc, fons, _ = llancar(hwnd)
+        if lloc is None:
+            fallades += 1
+            avisa("No veig el suro: mira l'aigua més de prop. Torno a provar.")
+            if fallades == 4:
+                sys.exit("4 llançaments sense veure el suro. Executa: python pesca.py prova")
+            # sense clic extra: si no s'havia llançat, el proper clic llança;
+            # si s'havia llançat i no l'hem vist, el proper recull i el següent llança
+            time.sleep(1.5)
+            continue
+        fallades = 0
+        # mida normal del suro: el màxim de 6 fotos (les bombolles en tapen a estones)
+        mostres = [mesura(capturar(hwnd), lloc, fons) for _ in range(6)]
+        base_n, lloc = max(mostres)
+        baixos = 0
+        inici = time.time()
+        while time.time() - inici < ESPERA_MAX:
+            if parar.is_set():
+                clic(hwnd)                       # recull abans de parar
+                avisa("Pesca aturada.")
+                return
+            ara = time.time()
+            n, centre = mesura(capturar(hwnd), lloc, fons)
+            if n < base_n * CAIGUDA:
+                if baixos == 0:
+                    enfonsat = ara               # foto on el suro ja era a sota
+                baixos += 1
+            else:
+                baixos = 0
+                if n > base_n * 0.7:
+                    lloc = centre                # segueix el suro si es mou
+            if baixos and ara - enfonsat >= ENFONSAT_MIN:
+                # la reacció compta des que s'ha enfonsat, no des que ho hem confirmat
+                espera = reaccio()
+                time.sleep(max(0, espera - (time.time() - enfonsat)))
+                clic(hwnd)                       # recull
+                peixos += 1
+                avisa(f"Peix {peixos} (reacció {(time.time() - enfonsat) * 1000:.0f} ms)")
+                break
+        else:
+            clic(hwnd)                           # no ha picat: recull igualment
+        time.sleep(random.uniform(0.8, 1.6))     # pausa abans de tornar a llançar
+    avisa("Pesca aturada.")
+
+
+if __name__ == "__main__":
+    hwnd, titol = finestra_minecraft()
+    print(f"Finestra: {titol!r}")
+    try:
+        prova(hwnd) if sys.argv[1:] == ["prova"] else pescar(hwnd)
+    except KeyboardInterrupt:
+        print("\nAturat.")

@@ -1,0 +1,6 @@
+Pesca.exe
+build/
+dist/
+*.spec
+__pycache__/
+ara.png
