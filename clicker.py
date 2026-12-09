@@ -224,9 +224,11 @@ class Clicker:
             if not self.premut:
                 self.refer = ara + REFER
                 log.info("Premut amb %s", "un missatge al joc" if via == "msg" else "un clic de veritat")
-            elif self.mode == "commutar" and ara >= self.refer:
+            elif self.mode == "commutar" and ara >= self.refer and via == "real":
                 # de tant en tant, deixar anar i tornar a prémer: si el joc s'ha quedat encallat amb
-                # el botó «premut» (p. ex. després d'un menú), repetir la pulsació no n'hi ha prou
+                # el botó «premut» (p. ex. després d'un menú), repetir la pulsació no n'hi ha prou.
+                # Només amb el joc al davant: amb el joc al darrere, una pulsació nova per missatge no
+                # torna a picar (registres del 09-10/12/2026: parava just després de cada represa)
                 log.info("Deixa anar i torna a prémer")
                 self.deixa()
                 time.sleep(0.1)

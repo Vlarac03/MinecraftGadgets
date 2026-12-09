@@ -258,7 +258,7 @@ TEXTOS = {
 • On clica: «a tot arreu» és un clic de veritat on hi ha el cursor, a qualsevol finestra. «Només al joc» clica dins de Minecraft encara que tinguis una altra finestra al davant, sense tocar el ratolí (cal F3 + P al joc i que la finestra no estigui minimitzada).
 • Què clica: botó esquerre, del mig o dret del ratolí, o una tecla del teclat.
 • Per canviar una tecla, prem el seu botó i després la tecla o el botó del ratolí nou (Esc cancel·la).
-• «Com clica»: «Clics» fa clics repetits; «Mantingut (minar)» deixa el botó (o la tecla) premut tota l'estona, com per minar, i el deixa anar en aturar. En mode «Toggle», a més, el deixa anar i el torna a prémer cada minut per si el joc l'ha perdut.
+• «Com clica»: «Clics» fa clics repetits; «Mantingut (minar)» deixa el botó (o la tecla) premut tota l'estona, com per minar, i el deixa anar en aturar. En mode «Toggle», a més, el deixa anar i el torna a prémer cada minut (només amb el joc al davant) per si el joc l'ha perdut.
 • Cercle de càmera (⚙ Ajustos > Anti-AFK, val per a la pesca i el clicker): cada 30-60 s fa un cercle petit amb la càmera i la deixa on era, perquè el servidor no et vegi AFK. Mentre clica, només ho fa amb el joc al davant, i durant ~1 s va amb el ratolí.
 • «Parar abans que l'eina es trenqui» (⚙ Ajustos > General, val per a la pesca i el clicker): mira la barra de durabilitat de l'eina i para quan és ben vermella (~10 % o menys). Al clicker, la casella és «auto» (la que tens a la mà) o un número 1-9. Cal posar l'«Escala de la interfície» del joc a General. Si no pot veure l'eina (joc minimitzat, menú obert, HUD amagada o escala mal posada), també para i diu què fer.
 • STOP l'atura de seguida.
@@ -274,7 +274,7 @@ Alguns servidors no permeten els autoclickers: comprova'n les normes.""",
 • Dónde clica: «en todas partes» es un clic de verdad donde está el cursor, en cualquier ventana. «Solo en el juego» clica dentro de Minecraft aunque tengas otra ventana delante, sin tocar el ratón (hace falta F3 + P en el juego y que la ventana no esté minimizada).
 • Qué pulsa: botón izquierdo, central o derecho del ratón, o una tecla del teclado.
 • Para cambiar una tecla, pulsa su botón y después la tecla o el botón del ratón nuevo (Esc cancela).
-• «Cómo clica»: «Clics» hace clics repetidos; «Mantenido (minar)» deja el botón (o la tecla) pulsado todo el rato, como para minar, y lo suelta al detenerse. En modo «Toggle», además, lo suelta y lo vuelve a pulsar cada minuto por si el juego lo ha perdido.
+• «Cómo clica»: «Clics» hace clics repetidos; «Mantenido (minar)» deja el botón (o la tecla) pulsado todo el rato, como para minar, y lo suelta al detenerse. En modo «Toggle», además, lo suelta y lo vuelve a pulsar cada minuto (solo con el juego delante) por si el juego lo ha perdido.
 • Círculo de cámara (⚙ Ajustes > Anti-AFK, vale para la pesca y el clicker): cada 30-60 s hace un círculo pequeño con la cámara y la deja donde estaba, para que el servidor no te vea AFK. Mientras clica, solo lo hace con el juego delante, y durante ~1 s usa el ratón.
 • «Parar antes de que la herramienta se rompa» (⚙ Ajustes > General, vale para la pesca y el clicker): mira la barra de durabilidad de la herramienta y para cuando es bien roja (~10 % o menos). En el clicker, la casilla es «auto» (la que tienes en la mano) o un número 1-9. Hay que poner la «Escala de interfaz» del juego en General. Si no puede ver la herramienta (juego minimizado, menú abierto, HUD oculta o escala mal puesta), también para y dice qué hacer.
 • STOP lo detiene enseguida.
@@ -290,7 +290,7 @@ Algunos servidores no permiten los autoclickers: comprueba sus normas.""",
 • Where it clicks: «anywhere» is a real click at the cursor, in any window. «Game only» clicks inside Minecraft even with another window in front, without touching the mouse (needs F3 + P in game and the window not minimised).
 • What it clicks: left, middle or right mouse button, or a keyboard key.
 • To change a key, press its button and then the new key or mouse button (Esc cancels).
-• «How it clicks»: «Clicks» makes repeated clicks; «Held (mining)» keeps the button (or key) pressed the whole time, as for mining, and releases it when stopped. In «Toggle» mode it also releases and presses it again every minute in case the game lost it.
+• «How it clicks»: «Clicks» makes repeated clicks; «Held (mining)» keeps the button (or key) pressed the whole time, as for mining, and releases it when stopped. In «Toggle» mode it also releases and presses it again every minute (only with the game in front) in case the game lost it.
 • Camera circle (⚙ Settings > Anti-AFK, for both fishing and the clicker): every 30-60 s makes a small camera circle and returns it where it was, so the server doesn't see you AFK. While clicking, only with the game in front; for ~1 s it uses the mouse.
 • «Stop before the tool breaks» (⚙ Settings > General, for both fishing and the clicker): watches the tool's durability bar and stops when it is deep red (~10 % or less). In the clicker, the slot is «auto» (the one in your hand) or a number 1-9. Set the game's «GUI Scale» in General. If it can't see the tool (game minimised, a menu open, HUD hidden or wrong scale), it also stops and says what to do.
 • STOP stops it at once.
