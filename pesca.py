@@ -34,7 +34,7 @@ import threading
 import time
 from ctypes import wintypes
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 from registre import log
 from textos import t
@@ -56,6 +56,7 @@ INACTIU = 3          # s sense tocar ratolí ni teclat abans de prendre'ls (0: n
 ACTIU = {"CAMERA": True, "PAS": True, "VENDA": True}  # quines accions anti-AFK es fan
 PROTEGIR = False      # parar abans que la canya es trenqui (barra de durabilitat vermella)
 ESCALA = 2            # «Escala de la interfície» del joc
+MOGUT = 0             # si t'han mogut, parar i passar a aquesta casella (1-9); 0 = no ho vigila
 
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
@@ -137,6 +138,68 @@ def finestra_minecraft():
     return trobades[0]
 
 
+def miniatura(img):
+    """La vista en petit i en grisos (48x27), per comparar fotos de seguida."""
+    return img.convert("L").resize((48, 27), Image.BOX)
+
+
+# cel·les de la miniatura que es comparen: la part de dalt sense el centre (suro, bloc que piques)
+# ni la de baix (mà, barra d'objectes, xat)
+ZONA_VISTA = [(x, y) for y in range(17) for x in range(48) if not (14 <= x < 34 and y >= 5)]
+MASCARA_VISTA = Image.new("L", (48, 27))
+for _p in ZONA_VISTA:
+    MASCARA_VISTA.putpixel(_p, 255)
+LLINDAR_MOGUT = 0.35 # fracció de la vista que ha de canviar per dir que t'han mogut
+
+
+def canvi(a, b):
+    """Fracció de la vista (ZONA_VISTA) que ha canviat entre dues miniatures (0-1)."""
+    # sense la diferència de llum mitjana: el cel que s'enfosqueix (pluja, vespre) no és moure's
+    llum = round(ImageStat.Stat(a, MASCARA_VISTA).mean[0] - ImageStat.Stat(b, MASCARA_VISTA).mean[0])
+    b = b.point(lambda v: v + llum)
+    return sum(ImageChops.difference(a, b).histogram(MASCARA_VISTA)[21:]) / len(ZONA_VISTA)
+
+
+class Vigia:
+    """Diu si t'han mogut (teletransport, empenta): la vista d'ara és molt diferent de totes les de fa 2-5 s.
+    Per parar, a més, ha de ser quieta (com fa 0,5 s): la pluja no para mai de canviar, i un llamp és
+    una sola foto diferent."""
+
+    def __init__(self):
+        self.fotos = []
+        self.ultim = 0           # canvi respecte a fa 2 s de l'última foto mirada
+
+    def reinicia(self):
+        """Després d'un cercle de càmera, un pas o un menú: la vista d'abans ja no val."""
+        self.fotos = []
+
+    def canviat(self, img):
+        """(canvi mínim respecte a les fotos de fa 2-5 s, canvi respecte a fa 0,5 s); 0 si no en té."""
+        ara, m = time.time(), miniatura(img)
+        vell = [f for f in self.fotos if ara - f[0] >= 2]
+        curt = [f for f in self.fotos if ara - f[0] >= 0.5]
+        # una foto cada 0,2 s n'hi ha prou: la pesca en fa moltes més i comparar-les totes la faria lenta
+        if not self.fotos or ara - self.fotos[-1][0] >= 0.2:
+            self.fotos = [f for f in self.fotos if ara - f[0] < 5] + [(ara, m)]
+        self.ultim = min((canvi(f[1], m) for f in vell), default=0)
+        return self.ultim, (canvi(curt[-1][1], m) if curt else 0)
+
+    def mogut(self, img, hwnd):
+        if user32.GetForegroundWindow() == hwnd and cursor_visible():
+            self.reinicia()          # menú o inventari obert: el joc enfosqueix la vista
+            self.ultim = 0
+            return False
+        llarg, curt = self.canviat(img)
+        return llarg > LLINDAR_MOGUT and curt < 0.1
+
+
+def treu_eina(hwnd, casella):
+    """Passa a la casella (1-9) de la barra d'objectes: la canya o l'eina ja no és a la mà.
+    El joc no accepta tecles en segon pla: el porta al davant un moment, sense clicar (podries pegar algú)."""
+    log.info("M'han mogut: passo a la casella %d", casella)
+    al_davant(hwnd, lambda: tecla(0x30 + casella, casella + 1, random.uniform(0.05, 0.1)), clica=False)
+
+
 def capturar(hwnd):
     """Imatge de la finestra encara que estigui tapada (no si està minimitzada)."""
     if user32.IsIconic(hwnd):
@@ -196,6 +259,17 @@ class _UltimaEntrada(ctypes.Structure):
     _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
 
 
+class CursorInfo(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint32), ("flags", ctypes.c_uint32), ("hCursor", ctypes.c_void_p),
+                ("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+def cursor_visible():
+    """Amb el joc al davant, el cursor només es veu si hi ha un menú, l'inventari o el xat obert."""
+    info = CursorInfo(cbSize=ctypes.sizeof(CursorInfo))
+    return bool(user32.GetCursorInfo(ctypes.byref(info)) and info.flags & 1)
+
+
 def inactiu():
     """Segons des que l'usuari ha tocat el ratolí o el teclat per última vegada."""
     e = _UltimaEntrada(ctypes.sizeof(_UltimaEntrada))
@@ -203,7 +277,7 @@ def inactiu():
     return ((ctypes.windll.kernel32.GetTickCount() - e.dwTime) & 0xFFFFFFFF) / 1000
 
 
-def al_davant(hwnd, accio):
+def al_davant(hwnd, accio, clica=True):
     """Porta el joc al davant, fa l'acció amb ratolí/teclat reals i torna on eres."""
     abans = user32.GetForegroundWindow()
     cursor = _Punt()
@@ -211,11 +285,12 @@ def al_davant(hwnd, accio):
     user32.mouse_event(0x0001, 0, 0, 0, 0)  # entrada nostra: Windows ens deixa canviar de finestra
     user32.SetForegroundWindow(hwnd)
     time.sleep(0.3)
-    # clic esquerre perquè el joc agafi el ratolí (mirant l'aigua no trenca res)
-    user32.mouse_event(0x0002, 0, 0, 0, 0)
-    time.sleep(random.uniform(0.04, 0.1))
-    user32.mouse_event(0x0004, 0, 0, 0, 0)
-    time.sleep(0.2)
+    if clica:
+        # clic esquerre perquè el joc agafi el ratolí (mirant l'aigua no trenca res)
+        user32.mouse_event(0x0002, 0, 0, 0, 0)
+        time.sleep(random.uniform(0.04, 0.1))
+        user32.mouse_event(0x0004, 0, 0, 0, 0)
+        time.sleep(0.2)
     accio()
     time.sleep(0.2)
     if abans and abans != hwnd:
@@ -378,6 +453,15 @@ def pescar(hwnd, parar=None, avisa=print):
     parar = parar or threading.Event()
     avisa(t("pescant"))
     peixos = fallades = 0
+    vigia = Vigia()
+
+    def mogut(img):
+        """Si t'han mogut, treu la canya de la mà i avisa: la pesca s'ha d'aturar."""
+        if MOGUT and vigia.mogut(img, hwnd):
+            treu_eina(hwnd, MOGUT)
+            avisa(t("mogut", n=MOGUT))
+            return True
+        return False
     prox_camera = time.time() + random.uniform(*CAMERA)
     prox_pas = time.time() + random.uniform(*PAS)
     if _venda["prox"] is None:
@@ -387,14 +471,17 @@ def pescar(hwnd, parar=None, avisa=print):
         if ACTIU["PAS"] and time.time() >= prox_pas and inactiu() >= INACTIU:
             al_davant(hwnd, pas)
             prox_pas = time.time() + random.uniform(*PAS)
+            vigia.reinicia()
             time.sleep(random.uniform(0.3, 0.6))
         if ACTIU["VENDA"] and time.time() >= _venda["prox"]:  # la venda no espera: cada 7-10 min sí o sí
             al_davant(hwnd, lambda: vendre(hwnd))
             _venda["prox"] = time.time() + random.uniform(*VENDA)
+            vigia.reinicia()
             time.sleep(random.uniform(0.5, 1.0))
         if ACTIU["CAMERA"] and time.time() >= prox_camera and inactiu() >= INACTIU:
             al_davant(hwnd, cercle)
             prox_camera = time.time() + random.uniform(*CAMERA)
+            vigia.reinicia()
             time.sleep(random.uniform(0.3, 0.6))
         if PROTEGIR:                         # abans de cada llançament: la canya ja és recollida
             perill = perill_canya(hwnd, parar)
@@ -405,7 +492,9 @@ def pescar(hwnd, parar=None, avisa=print):
                 break
         if user32.IsIconic(hwnd):
             avisa(t("restauro"))             # capturar() el restaura
-        lloc, fons, _ = llancar(hwnd)
+        lloc, fons, despres = llancar(hwnd)
+        if mogut(fons) or mogut(despres):
+            return
         if lloc is None:
             fallades += 1
             avisa(t("sense_suro"))
@@ -427,7 +516,10 @@ def pescar(hwnd, parar=None, avisa=print):
                 avisa(t("pesca_aturada"))
                 return
             ara = time.time()
-            n, centre = mesura(capturar(hwnd), lloc, fons)
+            img = capturar(hwnd)
+            if mogut(img):
+                return
+            n, centre = mesura(img, lloc, fons)
             if n < base_n * CAIGUDA:
                 if baixos == 0:
                     enfonsat = ara               # foto on el suro ja era a sota
@@ -436,7 +528,8 @@ def pescar(hwnd, parar=None, avisa=print):
                 baixos = 0
                 if n > base_n * 0.7:
                     lloc = centre                # segueix el suro si es mou
-            if baixos and ara - enfonsat >= ENFONSAT_MIN:
+            # si la vista canvia molt (t'estan movent), el suro desapareix però no és una picada
+            if baixos and ara - enfonsat >= ENFONSAT_MIN and vigia.ultim <= LLINDAR_MOGUT:
                 # la reacció compta des que s'ha enfonsat, no des que ho hem confirmat
                 espera = reaccio()
                 time.sleep(max(0, espera - (time.time() - enfonsat)))

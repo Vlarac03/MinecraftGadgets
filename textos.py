@@ -142,6 +142,11 @@ TEXTOS = {
     "desat": ("Desat.", "Guardado.", "Saved."),
     "protegir_eina": ("Parar abans que l'eina es trenqui", "Parar antes de que la herramienta se rompa",
                       "Stop before the tool breaks"),
+    "mogut_ajust": ("Si em mouen, parar i passar a la casella", "Si me mueven, parar y pasar a la casilla",
+                    "If I get moved, stop and switch to slot"),
+    "mogut": ("Aturat: t'han mogut (teletransport o empenta). He passat a la casella {n}.",
+              "Detenido: te han movido (teletransporte o empujón). He pasado a la casilla {n}.",
+              "Stopped: you were moved (teleport or push). Switched to slot {n}."),
     "per_defecte": ("Per defecte", "Por defecto", "Defaults"),
     "desa": ("Desa", "Guardar", "Save"),
 

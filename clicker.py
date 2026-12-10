@@ -66,17 +66,6 @@ def nom_tecla(vk):
     return f"0x{vk:02X}"
 
 
-class CursorInfo(ctypes.Structure):
-    _fields_ = [("cbSize", ctypes.c_uint32), ("flags", ctypes.c_uint32), ("hCursor", ctypes.c_void_p),
-                ("x", ctypes.c_long), ("y", ctypes.c_long)]
-
-
-def cursor_visible():
-    """Amb el joc al davant, el cursor només es veu si hi ha un menú, l'inventari o el xat obert."""
-    info = CursorInfo(cbSize=ctypes.sizeof(CursorInfo))
-    return bool(user32.GetCursorInfo(ctypes.byref(info)) and info.flags & 1)
-
-
 class Clicker:
     """El fil que vigila la tecla i clica. La finestra només en canvia els ajustos."""
 
@@ -144,7 +133,7 @@ class Clicker:
 
     def per_registre(self):
         """Els ajustos que fa servir, també els generals (protegir l'eina i el cercle de càmera)."""
-        return {**self.ajustos(), "protegir": pesca.PROTEGIR, "camera": pesca.ACTIU["CAMERA"]}
+        return {**self.ajustos(), "protegir": pesca.PROTEGIR, "mogut": pesca.MOGUT, "camera": pesca.ACTIU["CAMERA"]}
 
     def desa_config(self):
         try:
@@ -166,6 +155,7 @@ class Clicker:
         self.vista = 0
         self.recents.clear()
         self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
+        self.vigia = pesca.Vigia()
         self.joc, self.eina_abans = "", None
         log.info("Clicker ENGEGAT %s", self.per_registre())
         self.clicant = True
@@ -196,7 +186,7 @@ class Clicker:
             elif user32.GetForegroundWindow() != hwnd:
                 joc = "al darrere"
             else:
-                joc = "al davant, amb menú, inventari o xat obert" if cursor_visible() else "al davant"
+                joc = "al davant, amb menú, inventari o xat obert" if pesca.cursor_visible() else "al davant"
         if joc != self.joc:
             self.joc = joc
             log.info("Joc %s", joc)
@@ -235,6 +225,21 @@ class Clicker:
                 self.refer = ara + REFER
             self.premut = self.prem(True, via)
             self.reprem = ara + 0.5
+
+    def mira_mogut(self):
+        """Si t'han mogut (teletransport, empenta), para i treu l'eina de la mà (pesca.Vigia)."""
+        hwnd = self.finestra()
+        if not (pesca.MOGUT and hwnd) or user32.IsIconic(hwnd):
+            return
+        try:
+            img = pesca.capturar(hwnd)
+        except OSError:
+            return
+        if self.vigia.mogut(img, hwnd):
+            self.error = t("mogut", n=pesca.MOGUT)
+            self.atura("m'han mogut")
+            self.deixa()             # abans de canviar de casella, que no quedi el botó premut
+            pesca.treu_eina(hwnd, pesca.MOGUT)
 
     def mou_camera(self):
         """Cercle petit amb la càmera (el de Pesca). En segon pla el joc no en fa cas: com la pesca, el porta
@@ -348,11 +353,13 @@ class Clicker:
             if self.clicant and ara - mirat_joc >= 0.5:
                 mirat_joc = ara
                 self.mira_joc()
+                self.mira_mogut()
             if self.clicant and pesca.ACTIU["CAMERA"] and time.time() >= self.prox_camera:
                 if self.mou_camera():
                     self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
                 else:
                     self.prox_camera = time.time() + 5   # estàs fent servir l'ordinador: d'aquí a 5 s
+                self.vigia.reinicia()                    # la vista ha girat i ha tornat: la d'abans no val
                 mirat_joc = 0                            # el joc ha canviat de davant/darrere: que la pulsació es posi al dia
             if self.clicant and self.mantingut:
                 if not self.premut or ara >= self.reprem:
