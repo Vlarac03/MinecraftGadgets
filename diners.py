@@ -60,6 +60,9 @@ def carrega_config():
         # fins a la v2.8.0, la protecció era a part per a la canya i per al clicker: si n'hi havia una, queda
         mogut = desat.get("MOGUT", 0)
         pesca.MOGUT = mogut if isinstance(mogut, int) and 0 <= mogut <= 9 else 0
+        pesca.MENJAR = desat.get("MENJAR") is True
+        casella = desat.get("MENJAR_CASELLA", pesca.MENJAR_CASELLA)
+        pesca.MENJAR_CASELLA = casella if isinstance(casella, int) and 1 <= casella <= 9 else 9
         pesca.PROTEGIR = bool(desat.get("PROTEGIR")) or (desat.get("CLICKER") or {}).get("durab") is True
     except (OSError, ValueError, AttributeError, TypeError):
         return                     # sense fitxer o fitxer espatllat: valors per defecte
@@ -77,7 +80,8 @@ def carrega_config():
 def desa_config():
     escriu_config({**llegeix_config(), **{nom: list(getattr(pesca, nom)) for nom, *_ in RANGS},
                    "ACTIU": pesca.ACTIU, "ESPERA": pesca.INACTIU > 0,
-                   "PROTEGIR": pesca.PROTEGIR, "MOGUT": pesca.MOGUT, "ESCALA": pesca.ESCALA, "DAVANT": DAVANT})
+                   "PROTEGIR": pesca.PROTEGIR, "MOGUT": pesca.MOGUT,
+                   "MENJAR": pesca.MENJAR, "MENJAR_CASELLA": pesca.MENJAR_CASELLA, "ESCALA": pesca.ESCALA, "DAVANT": DAVANT})
 
 
 def diners(text):
@@ -388,15 +392,26 @@ class App:
         fila(4, t("mogut_ajust"), Opcions(w, [(0, t("no"))] + [(n, str(n)) for n in range(1, 10)],
                                            pesca.MOGUT, mogut))
 
-        tk.Frame(w, bg="#333", height=1).grid(row=5, column=0, columnspan=2, sticky="ew", pady=(10, 8))
-        self.botons_registre(fila(6, t("registre"), tk.Frame(w, bg=FONS)))
+        def menjar(v):
+            pesca.MENJAR = v         # la pesca ho mira entre llançaments i el clicker cada minut
+            desa_config()
+        fila(5, t("menjar"), Opcions(w, ((False, t("no")), (True, t("si"))), pesca.MENJAR, menjar))
+
+        def casella_menjar(v):
+            pesca.MENJAR_CASELLA = v
+            desa_config()
+        fila(6, t("casella_menjar"), Opcions(w, [(n, str(n)) for n in range(1, 10)], pesca.MENJAR_CASELLA,
+                                              casella_menjar))
+
+        tk.Frame(w, bg="#333", height=1).grid(row=7, column=0, columnspan=2, sticky="ew", pady=(10, 8))
+        self.botons_registre(fila(8, t("registre"), tk.Frame(w, bg=FONS)))
 
         # actualització de l'exe des de GitHub (els fils només deixen el resultat a «res»: Tk va al fil principal)
-        tk.Frame(w, bg="#333", height=1).grid(row=7, column=0, columnspan=2, sticky="ew", pady=(10, 8))
-        boto_act = fila(8, t("versio", v=actualitza.VERSION), tk.Button(w, text=t("cerca_act"), **BOTO))
+        tk.Frame(w, bg="#333", height=1).grid(row=9, column=0, columnspan=2, sticky="ew", pady=(10, 8))
+        boto_act = fila(10, t("versio", v=actualitza.VERSION), tk.Button(w, text=t("cerca_act"), **BOTO))
         estat_act = tk.Label(w, text="", anchor="w", justify="left", wraplength=330, bg=FONS, fg="#8b8b8b",
                              font=("Segoe UI", 8))
-        estat_act.grid(row=9, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        estat_act.grid(row=11, column=0, columnspan=2, sticky="w", pady=(4, 0))
         res = []
 
         def fil(feina, *args):
@@ -486,7 +501,8 @@ class App:
             self.avis(t("atura_clicker"))
         else:
             self.parar = threading.Event()
-            registre.log.info("Pesca: activa · protegir canya %s", pesca.PROTEGIR)
+            registre.log.info("Pesca: activa · protegir canya %s · menjar %s", pesca.PROTEGIR,
+                              pesca.MENJAR_CASELLA if pesca.MENJAR else "no")
             self.fil = threading.Thread(target=self.fil_pesca, daemon=True)
             self.fil.start()
         self.pinta()

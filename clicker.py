@@ -101,6 +101,8 @@ class Clicker:
         self.recents = collections.deque()  # moments dels clics de l'últim segon
         self.joc = ""              # on és el joc, per al registre
         self.eina_abans = None     # l'última mirada a l'eina, per al registre
+        self.gana = pesca.Gana()   # menjar sol (pesca.MENJAR)
+        self.msg_gana = ""         # l'últim que ha fet o el problema amb el menjar, per a la finestra
         atexit.register(self.deixa)  # que no es quedi el botó premut en tancar l'app
         threading.Thread(target=self.fil, daemon=True).start()
 
@@ -133,7 +135,8 @@ class Clicker:
 
     def per_registre(self):
         """Els ajustos que fa servir, també els generals (protegir l'eina i el cercle de càmera)."""
-        return {**self.ajustos(), "protegir": pesca.PROTEGIR, "mogut": pesca.MOGUT, "camera": pesca.ACTIU["CAMERA"]}
+        return {**self.ajustos(), "protegir": pesca.PROTEGIR, "mogut": pesca.MOGUT, "camera": pesca.ACTIU["CAMERA"],
+                "menjar": pesca.MENJAR_CASELLA if pesca.MENJAR else False}
 
     def desa_config(self):
         try:
@@ -156,7 +159,9 @@ class Clicker:
         self.recents.clear()
         self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
         self.vigia = pesca.Vigia()
+        self.gana = pesca.Gana()
         self.joc, self.eina_abans = "", None
+        self.msg_gana = ""
         log.info("Clicker ENGEGAT %s", self.per_registre())
         self.clicant = True
 
@@ -256,6 +261,25 @@ class Clicker:
         log.info("Cercle de càmera (porta el joc al davant un moment)")
         pesca.al_davant(hwnd, pesca.cercle)
         return True
+
+    def menja(self):
+        """Una pausa per menjar si queden poques cuixetes (pesca.Gana): deixa anar el botó, menja i torna."""
+        hwnd = self.finestra()
+        if not hwnd or user32.IsIconic(hwnd):
+            self.gana.prox = time.time() + pesca.MIRA_GANA
+            return
+        n, _ = pesca.gana(hwnd)
+        if n is not None and n > pesca.GANA_MIN:   # el més habitual: no cal parar de clicar
+            self.gana.prox = time.time() + pesca.MIRA_GANA
+            self.gana.cec = 0
+            if self.gana.avis == t("gana_no_la_veig"):
+                self.gana.avis = self.msg_gana = ""
+            return
+        self.deixa()
+        missatge = self.gana.fes(hwnd)
+        if missatge:
+            self.msg_gana = missatge
+        self.vigia.reinicia()        # en menjar, la vista no és la d'abans
 
     def per_segon(self):
         ara = time.perf_counter()
@@ -361,6 +385,10 @@ class Clicker:
                     self.prox_camera = time.time() + 5   # estàs fent servir l'ordinador: d'aquí a 5 s
                 self.vigia.reinicia()                    # la vista ha girat i ha tornat: la d'abans no val
                 mirat_joc = 0                            # el joc ha canviat de davant/darrere: que la pulsació es posi al dia
+            if self.clicant and self.gana.toca():
+                self.menja()
+                proper = time.perf_counter()
+                mirat_joc = 0            # el joc ha passat al davant i al darrere: que la pulsació es posi al dia
             if self.clicant and self.mantingut:
                 if not self.premut or ara >= self.reprem:
                     self.mante(ara)
@@ -547,6 +575,8 @@ class Pestanya:
             text = t("toggle_clics", k=k)
         if c.clicant and pesca.PROTEGIR and c.vista:   # perquè es vegi que la protecció funciona
             text = t("vigilant_eina", n=c.vista) + text
+        if c.msg_gana and pesca.MENJAR:
+            text += "\n" + ("⚠ " if c.msg_gana == c.gana.avis else "") + c.msg_gana
         self.avis.config(text=text)
         self.f.after(100, self.pinta)
 

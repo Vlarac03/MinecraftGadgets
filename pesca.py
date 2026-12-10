@@ -57,6 +57,10 @@ ACTIU = {"CAMERA": True, "PAS": True, "VENDA": True}  # quines accions anti-AFK 
 PROTEGIR = False      # parar abans que la canya es trenqui (barra de durabilitat vermella)
 ESCALA = 2            # «Escala de la interfície» del joc
 MOGUT = 0             # si t'han mogut, parar i passar a aquesta casella (1-9); 0 = no ho vigila
+MENJAR = False        # menjar sol quan queden GANA_MIN cuixetes o menys
+MENJAR_CASELLA = 9    # casella de la barra d'objectes on és el menjar (1-9)
+GANA_MIN = 4
+MIRA_GANA = 60        # s entre mirades a la barra de gana (de 4 cuixetes a 0 hi ha molts minuts)
 
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
@@ -419,6 +423,113 @@ def mira_eina(hwnd, fixa, escala):
         return None, 0, t("no_capturo")
 
 
+# cuixeta de la barra de gana (9x9 punts de GUI): la vora negra, igual plena que buida
+VORA_CUIXETA = ((2, 0), (3, 0), (1, 1), (4, 1), (0, 2), (5, 2), (0, 3), (6, 3), (1, 4), (6, 4), (2, 5), (6, 5))
+
+
+def cuixetes(img, escala):
+    """Cuixetes plenes (0-10) de la barra de gana, o None si no la veu (menú obert, HUD amagada, en una
+    muntura, mode creatiu o escala mal posada).
+
+    La barra és a sobre de la barra d'objectes, a la dreta: 10 icones de 9x9 punts cada 8 punts, i es buida
+    per l'esquerra. Amb gana, cada icona pot tremolar un punt amunt o avall. La de més a la dreta la pot tapar
+    el requadre fosc del servidor: per això compta fins a la plena de més a l'esquerra.
+    """
+    x0, y0 = barra_objectes(img, escala)
+    mig = escala // 2
+
+    def px(gx, gy):
+        return img.getpixel((gx * escala + mig, gy * escala + mig))
+
+    vistes, plenes = 0, 0
+    for i in range(10):                  # i = 0: la de més a la dreta (la darrera que es buida)
+        gx = x0 // escala + 182 - i * 8 - 9
+        for dy in (0, -1, 1):
+            gy = y0 // escala - 17 + dy
+            if all(sum(px(gx + x, gy + y)) < 30 for x, y in VORA_CUIXETA) and sum(px(gx + 3, gy + 3)) > 60:
+                vistes += 1
+                if sum(px(gx + 3, gy + 3)) >= 250:   # carn clara (plena: 184,132,88; amb el requadre, més fosca)
+                    plenes = i + 1
+                break
+    return plenes if vistes >= 8 else None
+
+
+def gana(hwnd):
+    """(cuixetes, casella a la mà) a la finestra del joc; cuixetes None si no veu la barra de gana."""
+    for _ in range(3):
+        img = capturar(hwnd)
+        n = cuixetes(img, ESCALA)
+        if n is not None:
+            return n, casella_triada(img, ESCALA)
+        time.sleep(0.2)
+    return None, 0
+
+
+def menja(hwnd, casella):
+    """Passa a la casella del menjar, el menja (botó dret premut ~2 s amb el joc al davant) i torna a la
+    casella d'abans (la canya o l'eina)."""
+    _, torna = gana(hwnd)
+
+    def accio():
+        if torna != casella:
+            tecla(0x30 + casella, casella + 1, random.uniform(0.05, 0.1))
+            time.sleep(random.uniform(0.25, 0.4))
+        user32.mouse_event(0x0008, 0, 0, 0, 0)     # MOUSEEVENTF_RIGHTDOWN
+        time.sleep(random.uniform(1.9, 2.2))       # menjar dura 1,6 s (32 tics) + lag
+        user32.mouse_event(0x0010, 0, 0, 0, 0)     # MOUSEEVENTF_RIGHTUP
+        time.sleep(random.uniform(0.2, 0.35))
+        if torna and torna != casella:
+            tecla(0x30 + torna, torna + 1, random.uniform(0.05, 0.1))
+
+    log.info("Menja: casella %d, torna a la %s", casella, torna or "?")
+    if user32.GetForegroundWindow() == hwnd:
+        accio()
+    else:
+        al_davant(hwnd, accio)       # amb un clic esquerre perquè el joc agafi el ratolí
+
+
+class Gana:
+    """Menja sol quan queden GANA_MIN cuixetes o menys (MENJAR). La fan servir la pesca i el clicker:
+    toca() diu si s'ha de mirar ara, i fes() mira la gana i menja si cal."""
+
+    def __init__(self):
+        self.prox = 0.0
+        self.cec = 0         # mirades seguides sense veure la barra
+        self.avis = ""       # el problema d'ara, per a la finestra ("" si tot va bé)
+
+    def toca(self):
+        return MENJAR and time.time() >= self.prox
+
+    def fes(self, hwnd):
+        """Torna un missatge per a la finestra quan ha menjat o hi ha un problema; "" si no ha calgut."""
+        self.prox = time.time() + MIRA_GANA
+        n, _ = gana(hwnd)
+        if n is None:
+            self.cec += 1
+            if self.cec == 3:        # ~3 min sense veure-la (un menú obert una estona no compta)
+                log.info("Gana: no veig la barra")
+                self.avis = t("gana_no_la_veig")
+                return self.avis
+            return ""
+        self.cec = 0
+        if n > GANA_MIN:
+            if self.avis == t("gana_no_la_veig"):
+                self.avis = ""
+            return ""
+        log.info("Gana: %d cuixetes, a menjar", n)
+        menja(hwnd, MENJAR_CASELLA)
+        time.sleep(0.5)
+        despres, _ = gana(hwnd)
+        log.info("Gana després de menjar: %s cuixetes", despres)
+        if despres is not None and despres <= n:
+            self.prox = time.time() + 60   # sense menjar: no cal provar-ho cada 15 s
+            self.avis = t("menjar_acabat", n=MENJAR_CASELLA)
+            return self.avis
+        self.prox = time.time() + 3        # si encara en queden poques, en menja una altra
+        self.avis = ""
+        return t("menjat", a=n, d="?" if despres is None else despres)
+
+
 def perill_canya(hwnd, parar):
     """Missatge per aturar la pesca abans de llançar, o "" si la canya (la de la mà) està bé.
     Si no la veu ho torna a provar uns segons: mai pesca sense poder-la protegir."""
@@ -451,6 +562,12 @@ def pescar(hwnd, parar=None, avisa=print):
     avisa rep cada missatge d'estat (a la consola, print; a l'app, la barra d'estat).
     """
     parar = parar or threading.Event()
+    gana_ = Gana()
+    avisa_ = avisa
+
+    def avisa(text):
+        """Un problema amb el menjar es queda a la vista a sota de cada missatge fins que s'arregla."""
+        avisa_(text + ("\n⚠ " + gana_.avis if gana_.avis and gana_.avis != text else ""))
     avisa(t("pescant"))
     peixos = fallades = 0
     vigia = Vigia()
@@ -483,6 +600,13 @@ def pescar(hwnd, parar=None, avisa=print):
             prox_camera = time.time() + random.uniform(*CAMERA)
             vigia.reinicia()
             time.sleep(random.uniform(0.3, 0.6))
+        if gana_.toca() and not user32.IsIconic(hwnd):   # entre llançaments: la canya ja és recollida
+            missatge = gana_.fes(hwnd)
+            if missatge:
+                avisa(missatge)
+            vigia.reinicia()
+            if parar.is_set():
+                break
         if PROTEGIR:                         # abans de cada llançament: la canya ja és recollida
             perill = perill_canya(hwnd, parar)
             if perill:

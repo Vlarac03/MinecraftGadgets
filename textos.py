@@ -147,6 +147,19 @@ TEXTOS = {
     "mogut": ("Aturat: t'han mogut (teletransport o empenta). He passat a la casella {n}.",
               "Detenido: te han movido (teletransporte o empujón). He pasado a la casilla {n}.",
               "Stopped: you were moved (teleport or push). Switched to slot {n}."),
+    "menjar": ("Menjar sol (amb 4 cuixetes o menys)", "Comer solo (con 4 muslos o menos)",
+               "Eat automatically (at 4 drumsticks or less)"),
+    "casella_menjar": ("Casella del menjar", "Casilla de la comida", "Food slot"),
+    "menjat": ("He menjat: {a} → {d} cuixetes.", "He comido: {a} → {d} muslos.", "Ate: {a} → {d} drumsticks."),
+    "gana_no_la_veig": ("No veig la barra de gana: no puc menjar sol (menú obert, HUD amagada, a cavall o "
+                        "escala de la interfície mal posada).",
+                        "No veo la barra de hambre: no puedo comer solo (menú abierto, HUD oculta, a caballo o "
+                        "escala de interfaz mal puesta).",
+                        "Can't see the hunger bar: can't eat automatically (menu open, HUD hidden, riding or "
+                        "wrong GUI scale)."),
+    "menjar_acabat": ("He provat de menjar i la gana no ha pujat: s'ha acabat el menjar de la casella {n}?",
+                      "He intentado comer y el hambre no ha subido: ¿se ha acabado la comida de la casilla {n}?",
+                      "Tried to eat but hunger didn't go up: has the food in slot {n} run out?"),
     "per_defecte": ("Per defecte", "Por defecto", "Defaults"),
     "desa": ("Desa", "Guardar", "Save"),
 
@@ -269,6 +282,7 @@ TEXTOS = {
 • «Com clica»: «Clics» fa clics repetits; «Mantingut (minar)» deixa el botó (o la tecla) premut tota l'estona, com per minar, i el deixa anar en aturar. En mode «Toggle», a més, el deixa anar i el torna a prémer cada minut (només amb el joc al davant) per si el joc l'ha perdut.
 • Cercle de càmera (⚙ Ajustos > Anti-AFK, val per a la pesca i el clicker): cada 30-60 s fa un cercle petit amb la càmera i la deixa on era, perquè el servidor no et vegi AFK. Mentre clica, només ho fa amb el joc al davant, i durant ~1 s va amb el ratolí.
 • «Parar abans que l'eina es trenqui» (⚙ Ajustos > General, val per a la pesca i el clicker): mira la barra de durabilitat de l'eina i para quan és ben vermella (~10 % o menys). Al clicker, la casella és «auto» (la que tens a la mà) o un número 1-9. Cal posar l'«Escala de la interfície» del joc a General. Si no pot veure l'eina (joc minimitzat, menú obert, HUD amagada o escala mal posada), també para i diu què fer.
+• «Menjar sol» (⚙ Ajustos > General, val per a la pesca i el clicker): quan queden 4 cuixetes o menys, passa a la casella del menjar, menja (~2 s amb el joc al davant) i torna a la casella d'abans.
 • STOP l'atura de seguida.
 
 Alguns servidors no permeten els autoclickers: comprova'n les normes.""",
@@ -285,6 +299,7 @@ Alguns servidors no permeten els autoclickers: comprova'n les normes.""",
 • «Cómo clica»: «Clics» hace clics repetidos; «Mantenido (minar)» deja el botón (o la tecla) pulsado todo el rato, como para minar, y lo suelta al detenerse. En modo «Toggle», además, lo suelta y lo vuelve a pulsar cada minuto (solo con el juego delante) por si el juego lo ha perdido.
 • Círculo de cámara (⚙ Ajustes > Anti-AFK, vale para la pesca y el clicker): cada 30-60 s hace un círculo pequeño con la cámara y la deja donde estaba, para que el servidor no te vea AFK. Mientras clica, solo lo hace con el juego delante, y durante ~1 s usa el ratón.
 • «Parar antes de que la herramienta se rompa» (⚙ Ajustes > General, vale para la pesca y el clicker): mira la barra de durabilidad de la herramienta y para cuando es bien roja (~10 % o menos). En el clicker, la casilla es «auto» (la que tienes en la mano) o un número 1-9. Hay que poner la «Escala de interfaz» del juego en General. Si no puede ver la herramienta (juego minimizado, menú abierto, HUD oculta o escala mal puesta), también para y dice qué hacer.
+• «Comer solo» (⚙ Ajustes > General, vale para la pesca y el clicker): cuando quedan 4 muslos o menos, pasa a la casilla de la comida, come (~2 s con el juego delante) y vuelve a la casilla de antes.
 • STOP lo detiene enseguida.
 
 Algunos servidores no permiten los autoclickers: comprueba sus normas.""",
@@ -301,6 +316,7 @@ Algunos servidores no permiten los autoclickers: comprueba sus normas.""",
 • «How it clicks»: «Clicks» makes repeated clicks; «Held (mining)» keeps the button (or key) pressed the whole time, as for mining, and releases it when stopped. In «Toggle» mode it also releases and presses it again every minute (only with the game in front) in case the game lost it.
 • Camera circle (⚙ Settings > Anti-AFK, for both fishing and the clicker): every 30-60 s makes a small camera circle and returns it where it was, so the server doesn't see you AFK. While clicking, only with the game in front; for ~1 s it uses the mouse.
 • «Stop before the tool breaks» (⚙ Settings > General, for both fishing and the clicker): watches the tool's durability bar and stops when it is deep red (~10 % or less). In the clicker, the slot is «auto» (the one in your hand) or a number 1-9. Set the game's «GUI Scale» in General. If it can't see the tool (game minimised, a menu open, HUD hidden or wrong scale), it also stops and says what to do.
+• «Eat automatically» (⚙ Settings > General, for both fishing and the clicker): at 4 drumsticks or less it switches to the food slot, eats (~2 s with the game in front) and switches back.
 • STOP stops it at once.
 
 Some servers don't allow autoclickers: check their rules."""),
