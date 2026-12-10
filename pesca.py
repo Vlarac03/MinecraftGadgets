@@ -50,6 +50,8 @@ CAMERA = (30, 60)    # s entre cercles de càmera
 PAS = (300, 600)     # s entre passos A/D
 VENDA = (420, 600)   # s entre cada /pesca sellall
 ORDRE = "/pesca sellall"
+# propera venda: es manté en aturar i tornar a engegar la pesca; només es reinicia en reobrir el programa
+_venda = {"prox": None}
 INACTIU = 3          # s sense tocar ratolí ni teclat abans de prendre'ls (0: no espera)
 ACTIU = {"CAMERA": True, "PAS": True, "VENDA": True}  # quines accions anti-AFK es fan
 PROTEGIR = False      # parar abans que la canya es trenqui (barra de durabilitat vermella)
@@ -378,16 +380,17 @@ def pescar(hwnd, parar=None, avisa=print):
     peixos = fallades = 0
     prox_camera = time.time() + random.uniform(*CAMERA)
     prox_pas = time.time() + random.uniform(*PAS)
-    prox_venda = time.time() + random.uniform(*VENDA)
+    if _venda["prox"] is None:
+        _venda["prox"] = time.time() + random.uniform(*VENDA)
     while not parar.is_set():
         # entre llançaments: si el suro fos a l'aigua, moure la vista semblaria una picada
         if ACTIU["PAS"] and time.time() >= prox_pas and inactiu() >= INACTIU:
             al_davant(hwnd, pas)
             prox_pas = time.time() + random.uniform(*PAS)
             time.sleep(random.uniform(0.3, 0.6))
-        if ACTIU["VENDA"] and time.time() >= prox_venda:  # la venda no espera: cada 7-10 min sí o sí
+        if ACTIU["VENDA"] and time.time() >= _venda["prox"]:  # la venda no espera: cada 7-10 min sí o sí
             al_davant(hwnd, lambda: vendre(hwnd))
-            prox_venda = time.time() + random.uniform(*VENDA)
+            _venda["prox"] = time.time() + random.uniform(*VENDA)
             time.sleep(random.uniform(0.5, 1.0))
         if ACTIU["CAMERA"] and time.time() >= prox_camera and inactiu() >= INACTIU:
             al_davant(hwnd, cercle)

@@ -237,11 +237,20 @@ class Clicker:
             self.reprem = ara + 0.5
 
     def mou_camera(self):
-        """Cercle petit amb la càmera (el de Pesca), només si el joc és al davant: en segon pla no fa cas."""
+        """Cercle petit amb la càmera (el de Pesca). En segon pla el joc no en fa cas: com la pesca, el porta
+        al davant un moment, però només si fa INACTIU s que no toques res. False = ho ha de tornar a provar."""
         hwnd = self.finestra()
-        if hwnd and user32.GetForegroundWindow() == hwnd:
+        if not hwnd:
+            return True
+        if user32.GetForegroundWindow() == hwnd:
             log.info("Cercle de càmera")
             pesca.cercle()
+            return True
+        if pesca.inactiu() < pesca.INACTIU:
+            return False
+        log.info("Cercle de càmera (porta el joc al davant un moment)")
+        pesca.al_davant(hwnd, pesca.cercle)
+        return True
 
     def per_segon(self):
         ara = time.perf_counter()
@@ -340,8 +349,11 @@ class Clicker:
                 mirat_joc = ara
                 self.mira_joc()
             if self.clicant and pesca.ACTIU["CAMERA"] and time.time() >= self.prox_camera:
-                self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
-                self.mou_camera()
+                if self.mou_camera():
+                    self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
+                else:
+                    self.prox_camera = time.time() + 5   # estàs fent servir l'ordinador: d'aquí a 5 s
+                mirat_joc = 0                            # el joc ha canviat de davant/darrere: que la pulsació es posi al dia
             if self.clicant and self.mantingut:
                 if not self.premut or ara >= self.reprem:
                     self.mante(ara)

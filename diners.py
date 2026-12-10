@@ -435,8 +435,11 @@ class App:
         """Copiar o desar el registre amb un clic, per poder-lo passar quan alguna cosa falla."""
         def estat():
             c = self.clicker
-            registre.log.info("Estat ara: %s · %s · %s · %s", "clicant" if c.clicant else "aturat",
-                              c.error or "sense avís", self.msg_pesca, c.per_registre())
+            if self.fil and self.fil.is_alive():     # només en parla de la que va (no poden anar alhora)
+                registre.log.info("Estat ara: pescant · %s", self.msg_pesca)
+            else:
+                registre.log.info("Estat ara: clicker %s · %s · %s", "clicant" if c.clicant else "aturat",
+                                  c.error or "sense avís", c.per_registre())
 
         def fet(boto, text, abans):
             boto.config(text=text)
