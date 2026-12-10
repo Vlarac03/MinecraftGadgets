@@ -176,6 +176,7 @@ class App:
         icona = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "icona.ico")
         if os.path.exists(icona):
             arrel.iconbitmap(icona)
+            arrel.iconbitmap(default=icona)  # també la de la classe: la barra de tasques hi posava la ploma de Tk
         arrel.attributes("-topmost", DAVANT)
         arrel.configure(bg=FONS, padx=14, pady=10)
         arrel.resizable(False, False)
