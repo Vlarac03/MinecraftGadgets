@@ -114,6 +114,9 @@ TEXTOS = {
                    "4 casts without seeing the bobber: look at the water from close, with the bobber in the "
                    "middle of the screen."),
     "pesca_aturada": ("Pesca aturada.", "Pesca detenida.", "Fishing stopped."),
+    "no_recollit": ("El suro segueix a l'aigua (no era picada): continuo esperant.",
+                    "El corcho sigue en el agua (no era picada): sigo esperando.",
+                    "The bobber is still in the water (not a bite): still waiting."),
     "peix_n": ("Peix {n} (reacció {ms} ms)", "Pez {n} (reacción {ms} ms)", "Fish {n} (reaction {ms} ms)"),
     "vigilant_canya": (" · vigilant la canya", " · vigilando la caña", " · watching the rod"),
 

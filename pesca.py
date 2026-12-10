@@ -5,8 +5,7 @@ envia els clics directament, sense moure el ratolí.
 
 Com detecta el peix: després de llançar, busca el vermell nou que ha aparegut
 (el suro) i el segueix. Quan pica, el suro s'enfonsa sota l'aigua i el vermell
-desapareix almenys 0,4 s seguits (les bombolles del peix que s'acosta el tapen
-menys estona). Llavors espera un temps de reacció humà aleatori i
+desapareix almenys 0,3 s seguits (el balanceig del suro el tapa menys estona). Llavors espera un temps de reacció humà aleatori i
 recull.
 
 Ús:
@@ -42,9 +41,10 @@ from textos import t
 
 RADI = 60            # px al voltant del suro on el busquem a cada foto
 CAIGUDA = 0.1        # suro enfonsat del tot: menys del 10 % del vermell normal
-# segons seguits amb el suro enfonsat per dir que pica: les bombolles del peix
-# que s'acosta el tapen fins a ~0,35 s; una picada el deixa a sota ~0,7 s
-ENFONSAT_MIN = 0.4
+# segons seguits amb el suro enfonsat per dir que pica. Gravació del 10/12/2026 pescant a mà: la picada
+# el deixa a sota 0,38-0,65 s i després surt (s'ha acabat); el balanceig, menys de 0,3 s. Amb 0,4 s
+# + captura + lag el clic arribava tard
+ENFONSAT_MIN = 0.3
 ESPERA_MAX = 45      # s sense picar -> recull i torna a llançar
 CAMERA = (30, 60)    # s entre cercles de càmera
 PAS = (300, 600)     # s entre passos A/D
@@ -62,9 +62,9 @@ user32.SetProcessDPIAware()
 
 def reaccio():
     """Temps de reacció humà en segons, comptat des que el suro s'enfonsa:
-    mitjana 250 ms, entre 160 i 420 ms."""
+    mitjana 250 ms, entre 160 i 340 ms (més tard, la picada ja s'acaba)."""
     ms = random.gauss(250, 45)
-    return min(max(ms, 160), 420) / 1000
+    return min(max(ms, 160), 340) / 1000
 
 
 def es_vermell(p):
@@ -172,10 +172,18 @@ def _capturar(hwnd):
 
 
 def clic(hwnd):
-    """Clic dret enviat a la finestra, sense tocar el ratolí de veritat."""
-    user32.SendMessageW(hwnd, 0x0204, 0x0002, 0)   # WM_RBUTTONDOWN
+    """Clic dret enviat a la finestra, sense tocar el ratolí de veritat.
+    Amb el joc al davant, el joc (SDL) no fa cas dels missatges: llavors fa un clic de veritat."""
+    real = user32.GetForegroundWindow() == hwnd
+    if real:
+        user32.mouse_event(0x0008, 0, 0, 0, 0)     # MOUSEEVENTF_RIGHTDOWN
+    else:
+        user32.SendMessageW(hwnd, 0x0204, 0x0002, 0)   # WM_RBUTTONDOWN
     time.sleep(random.uniform(0.04, 0.11))         # un clic humà no és instantani
-    user32.SendMessageW(hwnd, 0x0205, 0, 0)        # WM_RBUTTONUP
+    if real:
+        user32.mouse_event(0x0010, 0, 0, 0, 0)     # MOUSEEVENTF_RIGHTUP
+    else:
+        user32.SendMessageW(hwnd, 0x0205, 0, 0)    # WM_RBUTTONUP
 
 
 class _Punt(ctypes.Structure):
@@ -258,8 +266,14 @@ def llancar(hwnd):
     abans = capturar(hwnd)
     clic(hwnd)
     time.sleep(random.uniform(2.0, 2.6))  # que el suro caigui i s'aturi (a 1-1,3 s encara es mou i falla)
-    despres = capturar(hwnd)
-    return buscar_suro(abans, despres), abans, despres
+    # el suro es balanceja i el vermell s'amaga una estona: una sola foto el pot perdre
+    fi = time.time() + 1.2
+    while True:
+        despres = capturar(hwnd)
+        lloc = buscar_suro(abans, despres)
+        if lloc or time.time() >= fi:
+            return lloc, abans, despres
+        time.sleep(0.08)
 
 
 def prova(hwnd):
@@ -342,6 +356,18 @@ def perill_canya(hwnd, parar):
     return t("canya_no_la_veig") + motiu
 
 
+def encara_hi_es(hwnd, lloc, fons, base_n):
+    """Cert si, un moment després de recollir, el suro encara flota on era (el clic no l'ha recollit)."""
+    # recollit, desapareix (amb lag, fins a ~0,3 s tard); no recollit, segueix balancejant-se i pot estar
+    # sota l'aigua 0,6 s seguits: mirem 1 s i n'hi ha prou amb veure'l 2 fotos
+    time.sleep(0.6)
+    fi, vist = time.time() + 1.0, 0
+    while time.time() < fi and vist < 2:
+        vist += mesura(capturar(hwnd), lloc, fons)[0] >= base_n * 0.5
+        time.sleep(0.05)
+    return vist >= 2
+
+
 def pescar(hwnd, parar=None, avisa=print):
     """Pesca fins que s'activa parar (l'app) o Ctrl+C (consola).
 
@@ -412,12 +438,21 @@ def pescar(hwnd, parar=None, avisa=print):
                 espera = reaccio()
                 time.sleep(max(0, espera - (time.time() - enfonsat)))
                 clic(hwnd)                       # recull
+                ms = f"{(time.time() - enfonsat) * 1000:.0f}"
+                if encara_hi_es(hwnd, lloc, fons, base_n):
+                    # estirada curta: el suro torna a sortir i el clic no l'ha recollit; si llancéssim ara,
+                    # el clic el recolliria (i la càmera es mouria amb el suro a l'aigua)
+                    avisa(t("no_recollit"))
+                    baixos = 0
+                    continue
                 peixos += 1
-                avisa(t("peix_n", n=peixos, ms=f"{(time.time() - enfonsat) * 1000:.0f}")
+                avisa(t("peix_n", n=peixos, ms=ms)
                       + (t("vigilant_canya") if PROTEGIR else ""))
                 break
         else:
             clic(hwnd)                           # no ha picat: recull igualment
+            if encara_hi_es(hwnd, lloc, fons, base_n):
+                clic(hwnd)                       # el clic no ha arribat: que no llanci amb el suro a l'aigua
         time.sleep(random.uniform(0.8, 1.6))     # pausa abans de tornar a llançar
     avisa(t("pesca_aturada"))
 
