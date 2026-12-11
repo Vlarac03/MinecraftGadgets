@@ -418,7 +418,9 @@ class App:
             try:
                 res.append(("ok", feina(*args)))
             except Exception as e:
-                res.append(("error", str(e) if isinstance(e, ValueError) else t("sense_connexio")))
+                registre.log.warning("Actualització: %r", e)
+                # el motiu real (certificat, antivirus, límit de GitHub...) ajuda a saber per què falla
+                res.append(("error", str(e) if isinstance(e, ValueError) else f"{t('sense_connexio')} ({e})"))
 
         def espera(quan_acaba):
             if not res:
