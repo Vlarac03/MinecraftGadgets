@@ -26,15 +26,19 @@ pla, així que el porta al davant ~1 s i torna a la finestra on eres: el que
 escriguis just en aquell moment va al Minecraft.
 """
 import ctypes
+import glob
 import math
+import os
 import random
 import statistics
+import subprocess
 import sys
 import threading
 import time
+import winsound
 from ctypes import wintypes
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 from registre import log
 from textos import t
@@ -57,6 +61,17 @@ ACTIU = {"CAMERA": True, "PAS": True, "VENDA": True}  # quines accions anti-AFK 
 PROTEGIR = False      # parar abans que la canya es trenqui (barra de durabilitat vermella)
 ESCALA = 2            # «Escala de la interfície» del joc
 MOGUT = 0             # si t'han mogut, parar i passar a aquesta casella (1-9); 0 = no ho vigila
+# què fa quan passa cada cosa, tot per separat: so i notificació a l'escriptori, i en alguns casos parar o girar-se
+AVISOS = {
+    "pegat": {"parar": False, "girar": False, "so": False, "avis": False},   # els cors baixen
+    "jugador": {"parar": False, "so": False, "avis": False},                 # apareix un nom de jugador a la vista
+    "mogut": {"so": False, "avis": False},       # t'han mogut (parar i la casella: MOGUT)
+    "eina": {"so": False, "avis": False},        # l'eina o la canya es trenca o no es veu (parar: PROTEGIR)
+    "menjar": {"so": False, "avis": False},      # s'ha acabat el menjar o no es veu la gana
+    "parat": {"so": False, "avis": False},       # la pesca o el clicker paren sols per un altre motiu
+}
+PEGAT = AVISOS["pegat"]
+JUGADOR = AVISOS["jugador"]
 MENJAR = False        # menjar sol quan queden GANA_MIN cuixetes o menys
 MENJAR_CASELLA = 9    # casella de la barra d'objectes on és el menjar (1-9)
 GANA_MIN = 4
@@ -281,8 +296,8 @@ def inactiu():
     return ((ctypes.windll.kernel32.GetTickCount() - e.dwTime) & 0xFFFFFFFF) / 1000
 
 
-def al_davant(hwnd, accio, clica=True):
-    """Porta el joc al davant, fa l'acció amb ratolí/teclat reals i torna on eres."""
+def al_davant(hwnd, accio, clica=True, torna=True):
+    """Porta el joc al davant, fa l'acció amb ratolí/teclat reals i torna on eres (si torna)."""
     abans = user32.GetForegroundWindow()
     cursor = _Punt()
     user32.GetCursorPos(ctypes.byref(cursor))
@@ -297,7 +312,7 @@ def al_davant(hwnd, accio, clica=True):
         time.sleep(0.2)
     accio()
     time.sleep(0.2)
-    if abans and abans != hwnd:
+    if torna and abans and abans != hwnd:
         user32.SetForegroundWindow(abans)
         time.sleep(0.1)
         user32.SetCursorPos(cursor.x, cursor.y)  # el joc el deixa al mig de la seva finestra
@@ -509,6 +524,7 @@ class Gana:
             if self.cec == 3:        # ~3 min sense veure-la (un menú obert una estona no compta)
                 log.info("Gana: no veig la barra")
                 self.avis = t("gana_no_la_veig")
+                avis("menjar", self.avis)
                 return self.avis
             return ""
         self.cec = 0
@@ -524,10 +540,279 @@ class Gana:
         if despres is not None and despres <= n:
             self.prox = time.time() + 60   # sense menjar: no cal provar-ho cada 15 s
             self.avis = t("menjar_acabat", n=MENJAR_CASELLA)
+            avis("menjar", self.avis)
             return self.avis
         self.prox = time.time() + 3        # si encara en queden poques, en menja una altra
         self.avis = ""
         return t("menjat", a=n, d="?" if despres is None else despres)
+
+
+def buscar_registre():
+    """El latest.log escrit més recentment (CurseForge o el launcher oficial)."""
+    casa = os.path.expanduser("~")
+    candidats = glob.glob(os.path.join(casa, "curseforge", "minecraft", "Instances", "*", "logs", "latest.log"))
+    candidats.append(os.path.join(os.environ.get("APPDATA", ""), ".minecraft", "logs", "latest.log"))
+    candidats = [c for c in candidats if os.path.isfile(c)]
+    return max(candidats, key=os.path.getmtime) if candidats else None
+
+
+# cor de la barra de vida (9x9 punts de GUI): la vora negra, igual ple que buit
+VORA_COR = ((2, 0), (3, 0), (5, 0), (6, 0), (1, 1), (4, 1), (7, 1), (0, 2), (8, 2), (0, 3), (8, 3), (0, 4), (8, 4),
+            (1, 5), (7, 5), (2, 6), (6, 6), (3, 7), (5, 7), (4, 8))
+
+
+def cors(img, escala):
+    """Mitjos cors de vida (0-20), o None si no veu els 10 cors (menú obert, HUD amagada, mode creatiu,
+    escala mal posada, o els cors fent pampallugues just després d'un cop).
+
+    La barra és a sobre de la barra d'objectes, a l'esquerra: 10 cors de 9x9 punts cada 8 punts, que es
+    buiden per la dreta. Amb poca vida o regeneració, cada cor pot saltar fins a 2 punts amunt o avall.
+    Cada meitat del cor és vermella (plena) o fosca (buida); enverinat o amb wither, tampoc no és vermella.
+    """
+    x0, y0 = barra_objectes(img, escala)
+    mig = escala // 2
+
+    def px(gx, gy):
+        return img.getpixel((gx * escala + mig, gy * escala + mig))
+
+    def vermell(gx, gy):
+        r, g, b = px(gx, gy)
+        return r >= 150 and g < 60 and b < 60
+
+    mitjos = 0
+    for i in range(10):
+        gx = x0 // escala + i * 8
+        for dy in (0, -1, 1, -2, 2):
+            gy = y0 // escala - 17 + dy
+            if all(sum(px(gx + x, gy + y)) < 30 for x, y in VORA_COR):
+                mitjos += vermell(gx + 2, gy + 4) + vermell(gx + 6, gy + 4)
+                break
+        else:
+            return None      # un cor que no es veu comptaria com a buit: semblaria un cop
+    return mitjos
+
+
+class Cops:
+    """Diu si t'han pegat: hi ha menys cors que a l'última mirada. La fan servir la pesca i el clicker.
+    Qualsevol mal compta (també caure, cremar-se o la fam)."""
+
+    def __init__(self):
+        self.abans = None
+
+    def pegat(self, img, hwnd):
+        if user32.GetForegroundWindow() == hwnd and cursor_visible():
+            return False     # menú o inventari obert: el joc enfosqueix els cors
+        n = cors(img, ESCALA)
+        if n is None:
+            return False     # no els veu ara: ho mirarà a la propera
+        pegat = self.abans is not None and n < self.abans
+        if pegat:
+            log.info("Cors: %d -> %d mitjos", self.abans, n)
+        self.abans = n
+        return pegat
+
+
+def mitja_volta():
+    """Píxels de ratolí per girar 180°, amb la sensibilitat del joc (options.txt) i la fórmula del joc."""
+    sens = 0.5               # la del joc per defecte («100 %»)
+    try:
+        carpeta = os.path.dirname(os.path.dirname(buscar_registre()))
+        with open(os.path.join(carpeta, "options.txt"), encoding="utf-8") as f:
+            for linia in f:
+                if linia.startswith("mouseSensitivity:"):
+                    sens = float(linia.split(":")[1])
+    except (OSError, TypeError, ValueError):
+        pass
+    return round(180 / ((sens * 0.6 + 0.2) ** 3 * 8 * 0.15))
+
+
+def notifica(text):
+    """Notificació d'escriptori de Windows (la de PowerShell: no cal res instal·lat). No espera."""
+    ps = ("$n='Windows.UI.Notifications';"
+          "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]|Out-Null;"
+          "$x=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent("
+          "[Windows.UI.Notifications.ToastTemplateType]::ToastText02);"
+          "$t=$x.GetElementsByTagName('text');$t.Item(0).InnerText='Minecraft Gadgets';$t.Item(1).InnerText=$env:MG_TEXT;"
+          "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("
+          "'{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe')"
+          ".Show([Windows.UI.Notifications.ToastNotification]::new($x))")
+    try:   # el text va per l'entorn: així no pot trencar l'ordre
+        subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                         env={**os.environ, "MG_TEXT": text}, creationflags=0x08000000)   # sense finestra
+    except OSError:
+        log.exception("No puc mostrar la notificació")
+
+
+def avis(cosa, text):
+    """So i notificació de la cosa que ha passat (una clau d'AVISOS), si estan activats."""
+    if AVISOS[cosa]["so"]:
+        winsound.PlaySound("SystemExclamation", winsound.SND_ALIAS | winsound.SND_ASYNC)
+    if AVISOS[cosa]["avis"]:
+        notifica(text)
+
+
+def cop(hwnd):
+    """Fa el que s'ha triat a «Si em peguen» (parar ho fa qui crida, abans). Torna el missatge per a la finestra."""
+    text = t("pegat") + (t("i_aturat") if PEGAT["parar"] else "") + (t("pegat_girat") if PEGAT["girar"] else "")
+    log.info("M'han pegat: %s", ", ".join(k for k, v in PEGAT.items() if v))
+    avis("pegat", text)
+    if PEGAT["girar"]:
+        gira(hwnd)
+    return text
+
+
+def jugador():
+    """Avisa que ha aparegut un jugador (parar ho fa qui crida). Torna el missatge per a la finestra."""
+    text = t("jugador") + (t("i_aturat") if JUGADOR["parar"] else "")
+    avis("jugador", text)
+    return text
+
+
+def candidats(img):
+    """(màscara de píxels de lletra grisa o blanca, lluminositat): neutres, clars i amb un veí fosc al costat."""
+    r, g, b = img.split()
+    mx = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    mn = ImageChops.darker(ImageChops.darker(r, g), b)
+    neutre = ImageChops.subtract(mx, mn).point(lambda v: 255 if v <= 12 else 0)
+    clar = mn.point(lambda v: 255 if v >= 100 else 0)
+    lum = img.convert("L")
+    vora = Image.new("L", img.size)
+    for dx in (-1, 1):
+        vei = ImageChops.offset(lum, dx, 0)
+        vora = ImageChops.lighter(vora, ImageChops.subtract(lum, vei).point(lambda v: 255 if v >= 40 else 0))
+    return ImageChops.multiply(ImageChops.multiply(neutre, clar), vora), lum
+
+
+def blocs(mask, pas=4):
+    """Grups de píxels de la màscara, com a caixes (x0, y0, x1, y1). Es busquen en petit (pas) per anar de pressa."""
+    w, h = mask.size
+    petit = mask.filter(ImageFilter.MaxFilter(3)).resize((w // pas, h // pas), Image.BOX).point(lambda v: 255 if v else 0)
+    pw, ph = petit.size
+    px = petit.load()
+    vist, caixes = set(), []
+    for y in range(ph):
+        for x in range(pw):
+            if px[x, y] and (x, y) not in vist:
+                pila = [(x, y)]
+                vist.add((x, y))
+                x0 = x1 = x
+                y0 = y1 = y
+                while pila:
+                    cx, cy = pila.pop()
+                    x0, x1, y0, y1 = min(x0, cx), max(x1, cx), min(y0, cy), max(y1, cy)
+                    # les lletres d'un nom estan separades per un espai: s'hi salta 2 caselles en horitzontal
+                    for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1), (cx + 2, cy), (cx - 2, cy)):
+                        if 0 <= nx < pw and 0 <= ny < ph and px[nx, ny] and (nx, ny) not in vist:
+                            vist.add((nx, ny))
+                            pila.append((nx, ny))
+                caixes.append((x0 * pas, y0 * pas, (x1 + 1) * pas, (y1 + 1) * pas))
+    return caixes
+
+
+def vora_requadre(lum, x0, x1, files, fora):
+    """Cert si alguna de les files és la vora del requadre fosc d'un nom: ~0,75 de la fila de fora (fora: -1 o 1)."""
+    for y in files:
+        bons = tots = 0
+        for x in range(x0, x1):
+            f, d = lum.getpixel((x, y + fora)), lum.getpixel((x, y))
+            if f >= 24:                  # massa fosc: no es pot saber
+                tots += 1
+                bons += 0.66 <= d / f <= 0.84
+        if tots >= 8 and bons >= 0.55 * tots:
+            return True
+    return False
+
+
+def noms_jugadors(img, escala=None):
+    """Caixes (x0, y0, x1, y1) dels noms amb lletra blanca o grisa que flotin a la vista: el nom d'un jugador (també a
+    través de les parets). El joc el dibuixa sobre un requadre que enfosqueix el que hi ha darrere un 25 %; els mobs
+    de diosesmc porten el nom de color («70 Blaze», groc) i no compten.
+
+    No mira la interfície (barres de dalt, xat, barra d'objectes): també hi ha textos amb requadre.
+    shortcut: un jugador amb el nom de color, ajupit o sense nom no es veu; mirar-ho si cal amb una gravació.
+    """
+    e = escala or ESCALA
+    w, h = img.size
+    img = img.copy()
+    img.paste((0, 0, 0), (0, 0, w, min(h, 55 * e)))                       # barres i textos del servidor de dalt
+    img.paste((0, 0, 0), (0, max(0, h - 70 * e), w, h))                    # barra d'objectes, cors, experiència
+    img.paste((0, 0, 0), (0, max(0, h - 230 * e), min(w, 330 * e), h))   # xat
+    mask, lum = candidats(img)
+    trobats = []
+    for x0, y0, x1, y1 in blocs(mask):
+        bb = mask.crop((x0, y0, x1, y1)).getbbox()
+        if not bb:
+            continue
+        x0, y0, x1, y1 = x0 + bb[0], y0 + bb[1], x0 + bb[2], y0 + bb[3]
+        alt = y1 - y0
+        if alt < 5 or alt > 0.08 * h or x1 - x0 < max(2 * alt, 16) or y0 < 8 or y1 > h - 8:
+            continue
+        marge = max(2, alt // 3)
+        if (vora_requadre(lum, x0, x1, range(y0 + 1, max(y0 - 1 - marge, 1), -1), -1)
+                and vora_requadre(lum, x0, x1, range(y1 - 2, min(y1 + marge, h - 2)), 1)):
+            trobats.append((x0, y0, x1, y1))
+    return trobats
+
+
+def a_prop(a, b, marge=20):
+    """Cert si les dues caixes es toquen (amb un marge en píxels)."""
+    return a[0] - marge < b[2] and b[0] - marge < a[2] and a[1] - marge < b[3] and b[1] - marge < a[3]
+
+
+class Guaita:
+    """Un fil que cada segon mira si apareix un nom de jugador nou a la vista (noms_jugadors). Els que ja hi eren en
+    començar (hologrames i cartells del servidor, o algú que ja hi era) no compten, i el nom nou s'ha de veure dues
+    vegades seguides. En veure'n un, activa «vist» (la pesca o el clicker en fan el que s'ha triat) i ja no compta
+    per a la propera. Va a part perquè mirar una foto triga ~0,1-0,2 s: la pesca i els clics no s'han d'esperar."""
+
+    def __init__(self, hwnd):
+        self.hwnd = hwnd
+        self.vist = threading.Event()
+        self.fi = threading.Event()
+        threading.Thread(target=self.fil, daemon=True).start()
+
+    def atura(self):
+        self.fi.set()
+
+    def fil(self):
+        base, abans = None, []
+        while not self.fi.wait(1):
+            try:
+                if user32.IsIconic(self.hwnd) or user32.GetForegroundWindow() == self.hwnd and cursor_visible():
+                    continue             # minimitzat, o un menú obert (també té textos amb requadre)
+                noms = noms_jugadors(capturar(self.hwnd))
+            except Exception:
+                log.exception("Guaita: no puc mirar la vista")
+                continue
+            if base is None:
+                base = noms
+                log.info("Guaita: %d noms a la vista en començar (no compten)", len(noms))
+                continue
+            nous = [n for n in noms if not any(a_prop(n, b) for b in base)]
+            if any(a_prop(n, a) for n in nous for a in abans):
+                log.info("Guaita: jugador a la vista %s", nous)
+                base += nous
+                nous = []
+                self.vist.set()
+            abans = nous
+
+
+def gira(hwnd):
+    """Fa mitja volta (cap a qui et pega d'esquena) i deixa el joc al davant: ara manes tu."""
+    px = mitja_volta()
+    log.info("Mitja volta (%d px)", px)
+
+    def volta():
+        fet, passos = 0, random.randint(14, 20)
+        for i in range(1, passos + 1):
+            x = round(px * i / passos)
+            user32.mouse_event(0x0001, x - fet, 0, 0, 0)
+            fet = x
+            time.sleep(random.uniform(0.015, 0.03))
+    if user32.GetForegroundWindow() == hwnd:
+        volta()
+    else:
+        al_davant(hwnd, volta, torna=False)   # el clic perquè el joc agafi el ratolí va endavant, no a qui pega
 
 
 def perill_canya(hwnd, parar):
@@ -561,6 +846,15 @@ def pescar(hwnd, parar=None, avisa=print):
 
     avisa rep cada missatge d'estat (a la consola, print; a l'app, la barra d'estat).
     """
+    guaita = Guaita(hwnd) if any(JUGADOR.values()) else None
+    try:
+        _pescar(hwnd, parar, avisa, guaita)
+    finally:
+        if guaita:
+            guaita.atura()
+
+
+def _pescar(hwnd, parar, avisa, guaita):
     parar = parar or threading.Event()
     gana_ = Gana()
     avisa_ = avisa
@@ -571,12 +865,24 @@ def pescar(hwnd, parar=None, avisa=print):
     avisa(t("pescant"))
     peixos = fallades = 0
     vigia = Vigia()
+    cops = Cops()
 
     def mogut(img):
-        """Si t'han mogut, treu la canya de la mà i avisa: la pesca s'ha d'aturar."""
+        """Si t'han pegat o apareix un jugador, fa el que s'ha triat (cop, jugador); si t'han mogut, treu la canya de
+        la mà. Cert si la pesca s'ha d'aturar."""
+        if any(PEGAT.values()) and cops.pegat(img, hwnd):
+            avisa(cop(hwnd))     # sense «parar», la pesca continua
+            if PEGAT["parar"]:
+                return True
+        if guaita and guaita.vist.is_set():
+            guaita.vist.clear()
+            avisa(jugador())
+            if JUGADOR["parar"]:
+                return True
         if MOGUT and vigia.mogut(img, hwnd):
             treu_eina(hwnd, MOGUT)
             avisa(t("mogut", n=MOGUT))
+            avis("mogut", t("mogut", n=MOGUT))
             return True
         return False
     prox_camera = time.time() + random.uniform(*CAMERA)
@@ -611,6 +917,7 @@ def pescar(hwnd, parar=None, avisa=print):
             perill = perill_canya(hwnd, parar)
             if perill:
                 avisa(perill)
+                avis("eina", perill)
                 return
             if parar.is_set():
                 break

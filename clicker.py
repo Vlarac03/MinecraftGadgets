@@ -102,6 +102,7 @@ class Clicker:
         self.joc = ""              # on és el joc, per al registre
         self.eina_abans = None     # l'última mirada a l'eina, per al registre
         self.gana = pesca.Gana()   # menjar sol (pesca.MENJAR)
+        self.guaita = None         # mira si apareix un jugador (pesca.Guaita), mentre clica
         self.msg_gana = ""         # l'últim que ha fet o el problema amb el menjar, per a la finestra
         atexit.register(self.deixa)  # que no es quedi el botó premut en tancar l'app
         threading.Thread(target=self.fil, daemon=True).start()
@@ -135,7 +136,7 @@ class Clicker:
 
     def per_registre(self):
         """Els ajustos que fa servir, també els generals (protegir l'eina i el cercle de càmera)."""
-        return {**self.ajustos(), "protegir": pesca.PROTEGIR, "mogut": pesca.MOGUT, "camera": pesca.ACTIU["CAMERA"],
+        return {**self.ajustos(), "protegir": pesca.PROTEGIR, "mogut": pesca.MOGUT, "avisos": {k: [c for c, v in a.items() if v] for k, a in pesca.AVISOS.items() if any(a.values())}, "camera": pesca.ACTIU["CAMERA"],
                 "menjar": pesca.MENJAR_CASELLA if pesca.MENJAR else False}
 
     def desa_config(self):
@@ -159,6 +160,9 @@ class Clicker:
         self.recents.clear()
         self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
         self.vigia = pesca.Vigia()
+        self.cops = pesca.Cops()
+        hwnd = self.finestra() if any(pesca.JUGADOR.values()) else None
+        self.guaita = pesca.Guaita(hwnd) if hwnd else None
         self.gana = pesca.Gana()
         self.joc, self.eina_abans = "", None
         self.msg_gana = ""
@@ -170,6 +174,8 @@ class Clicker:
         if self.clicant:
             self.clicant = False
             log.info("Clicker ATURAT: %s (%d clics)", motiu, self.clics)
+            if self.guaita:
+                self.guaita.atura()
 
     def finestra(self):
         """La finestra del joc: la d'abans mentre segueixi oberta (buscar-la és lent); None si no hi és."""
@@ -232,16 +238,29 @@ class Clicker:
             self.reprem = ara + 0.5
 
     def mira_mogut(self):
-        """Si t'han mogut (teletransport, empenta), para i treu l'eina de la mà (pesca.Vigia)."""
+        """Si t'han pegat, fa el que s'ha triat (pesca.Cops, pesca.cop); si t'han mogut (teletransport, empenta), para i
+        treu l'eina de la mà (pesca.Vigia)."""
         hwnd = self.finestra()
-        if not (pesca.MOGUT and hwnd) or user32.IsIconic(hwnd):
+        if not ((pesca.MOGUT or any(pesca.PEGAT.values()) or self.guaita) and hwnd) or user32.IsIconic(hwnd):
             return
         try:
             img = pesca.capturar(hwnd)
         except OSError:
             return
-        if self.vigia.mogut(img, hwnd):
+        if any(pesca.PEGAT.values()) and self.cops.pegat(img, hwnd):
+            if pesca.PEGAT["parar"]:
+                self.atura("m'han pegat")
+                self.deixa()         # de cop, abans del so i del gir
+            self.error = pesca.cop(hwnd)
+        elif self.guaita and self.guaita.vist.is_set():
+            self.guaita.vist.clear()
+            if pesca.JUGADOR["parar"]:
+                self.atura("jugador a la vista")
+                self.deixa()
+            self.error = pesca.jugador()
+        elif pesca.MOGUT and self.vigia.mogut(img, hwnd):
             self.error = t("mogut", n=pesca.MOGUT)
+            pesca.avis("mogut", self.error)
             self.atura("m'han mogut")
             self.deixa()             # abans de canviar de casella, que no quedi el botó premut
             pesca.treu_eina(hwnd, pesca.MOGUT)
@@ -370,10 +389,12 @@ class Clicker:
                 if vermella:
                     self.error = t("eina_vermella")
                     self.atura(self.error)
+                    pesca.avis("eina", self.error)
                 # sense haver-la vist mai no comença; si la perd, espera 5 s (un menú que s'obre i es tanca)
                 elif vermella is None and (self.cec >= 10 or not self.vista):
                     self.error = t("eina_no_la_veig") + self.motiu
                     self.atura(self.error)
+                    pesca.avis("eina", self.error)
             if self.clicant and ara - mirat_joc >= 0.5:
                 mirat_joc = ara
                 self.mira_joc()
@@ -401,6 +422,7 @@ class Clicker:
                 proper = max(proper + interval, ara)  # si va tard, no fa ràfegues per recuperar
                 if self.limit and self.clics >= self.limit:
                     self.atura("límit de clics")
+                    pesca.avis("parat", t("limit_fet", n=self.clics))
             time.sleep(0.001)
 
 

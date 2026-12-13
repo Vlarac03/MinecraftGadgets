@@ -61,6 +61,9 @@ def carrega_config():
         mogut = desat.get("MOGUT", 0)
         pesca.MOGUT = mogut if isinstance(mogut, int) and 0 <= mogut <= 9 else 0
         pesca.MENJAR = desat.get("MENJAR") is True
+        for cosa, triat in (desat.get("AVISOS") or {}).items():
+            if cosa in pesca.AVISOS and isinstance(triat, dict):
+                pesca.AVISOS[cosa].update({k: v is True for k, v in triat.items() if k in pesca.AVISOS[cosa]})
         casella = desat.get("MENJAR_CASELLA", pesca.MENJAR_CASELLA)
         pesca.MENJAR_CASELLA = casella if isinstance(casella, int) and 1 <= casella <= 9 else 9
         pesca.PROTEGIR = bool(desat.get("PROTEGIR")) or (desat.get("CLICKER") or {}).get("durab") is True
@@ -80,7 +83,7 @@ def carrega_config():
 def desa_config():
     escriu_config({**llegeix_config(), **{nom: list(getattr(pesca, nom)) for nom, *_ in RANGS},
                    "ACTIU": pesca.ACTIU, "ESPERA": pesca.INACTIU > 0,
-                   "PROTEGIR": pesca.PROTEGIR, "MOGUT": pesca.MOGUT,
+                   "PROTEGIR": pesca.PROTEGIR, "MOGUT": pesca.MOGUT, "AVISOS": pesca.AVISOS,
                    "MENJAR": pesca.MENJAR, "MENJAR_CASELLA": pesca.MENJAR_CASELLA, "ESCALA": pesca.ESCALA, "DAVANT": DAVANT})
 
 
@@ -94,13 +97,7 @@ def format_diners(x):
     return "$" + f"{x:,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")
 
 
-def buscar_registre():
-    """El latest.log escrit més recentment (CurseForge o el launcher oficial)."""
-    casa = os.path.expanduser("~")
-    candidats = glob.glob(os.path.join(casa, "curseforge", "minecraft", "Instances", "*", "logs", "latest.log"))
-    candidats.append(os.path.join(os.environ.get("APPDATA", ""), ".minecraft", "logs", "latest.log"))
-    candidats = [c for c in candidats if os.path.isfile(c)]
-    return max(candidats, key=os.path.getmtime) if candidats else None
+buscar_registre = pesca.buscar_registre
 
 
 class Comptador:
@@ -195,7 +192,7 @@ class App:
         self.clicker.ocupat = lambda: self.fil is not None and self.fil.is_alive()
         # el que val per a la pesca i el clicker alhora va a General i Anti-AFK; Clicker només té el seu
         aj = {"general": self.ajustos_generals(seccions), "antiafk": self.ajustos_antiafk(seccions),
-              "clicker": clicker.aj}
+              "clicker": clicker.aj, "avisos": self.ajustos_avisos(seccions)}
         for marc in aj.values():
             marc.grid(row=0, column=0, sticky="nsew")   # una sobre l'altra: la finestra no canvia de mida
         Opcions(self.ajustos, [(nom, t(nom)) for nom in aj], "general",
@@ -334,6 +331,35 @@ class App:
         tk.Button(baix, text=t("per_defecte"), command=defecte, padx=8, **BOTO).pack(side="left")
         tk.Button(baix, text=t("desa"), command=desa, relief="flat", bg="#238636", activebackground="#2ea043",
                   fg="#ffffff", font=("Segoe UI", 10, "bold"), width=9, cursor="hand2").pack(side="right")
+        return w
+
+    def ajustos_avisos(self, pare):
+        """Secció «Avisos» de ⚙ Ajustos: què fer quan passa cada cosa (pesca.AVISOS), cada botó per separat
+        (verd = activat). La pesca i el clicker ho llegeixen en el moment: no cal reiniciar-los."""
+        w = tk.Frame(pare, bg=FONS)
+        w.columnconfigure(1, weight=1)
+
+        def pinta(cosa, clau, b):
+            on = pesca.AVISOS[cosa][clau]
+            b.config(bg="#238636" if on else "#333", fg="#ffffff" if on else "#b0b0b0",
+                     activebackground="#2ea043" if on else "#444")
+
+        def canvia(cosa, clau, b):
+            pesca.AVISOS[cosa][clau] = not pesca.AVISOS[cosa][clau]
+            pinta(cosa, clau, b)
+            desa_config()
+        for r, (cosa, botons) in enumerate(pesca.AVISOS.items()):
+            tk.Label(w, text=t("avis_" + cosa), anchor="w", bg=FONS, fg="#e8e8e8", font=("Segoe UI", 11)).grid(
+                row=r, column=0, sticky="w", padx=(0, 16), pady=2)
+            marc = tk.Frame(w, bg=FONS)
+            marc.grid(row=r, column=1, sticky="e", pady=2)
+            for clau in botons:
+                b = tk.Button(marc, text=t("boto_" + clau), padx=8, bd=0, **BOTO)
+                b.config(command=lambda c=cosa, k=clau, b=b: canvia(c, k, b))
+                b.pack(side="left", padx=(0, 2))
+                pinta(cosa, clau, b)
+        tk.Label(w, text=t("avisos_nota"), anchor="w", justify="left", wraplength=420, bg=FONS, fg="#8b8b8b",
+                 font=("Segoe UI", 8)).grid(row=len(pesca.AVISOS), column=0, columnspan=2, sticky="w", pady=(8, 0))
         return w
 
     def ajustos_generals(self, pare):
@@ -515,9 +541,11 @@ class App:
             pesca.pescar(hwnd, self.parar, self.avis)
         except SystemExit as e:          # pesca.py s'atura amb un missatge (no troba el joc, el suro...)
             self.avis(str(e))
+            pesca.avis("parat", str(e))
         except Exception as e:
             registre.log.exception("ERROR a la pesca")
             self.avis(t("error_pesca", e=e))
+            pesca.avis("parat", t("error_pesca", e=e))
 
     def avis(self, text):
         registre.log.info("Pesca: %s", text)
