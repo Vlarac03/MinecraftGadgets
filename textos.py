@@ -147,6 +147,12 @@ TEXTOS = {
     "mogut": ("Aturat: t'han mogut (teletransport o empenta). He passat a la casella {n}.",
               "Detenido: te han movido (teletransporte o empujón). He pasado a la casilla {n}.",
               "Stopped: you were moved (teleport or push). Switched to slot {n}."),
+    "mogut_sense_casella": ("Aturat: t'han mogut (teletransport o empenta).",
+                            "Detenido: te han movido (teletransporte o empujón).",
+                            "Stopped: you were moved (teleport or push)."),
+    "mogut_avis": ("T'han mogut (teletransport o empenta).",
+                   "Te han movido (teletransporte o empujón).",
+                   "You were moved (teleport or push)."),
     "avisos": ("Avisos", "Avisos", "Alerts"),
     "avis_pegat": ("Si em peguen", "Si me pegan", "If I get hit"),
     "avis_jugador": ("Si apareix un jugador", "Si aparece un jugador", "If a player shows up"),
@@ -158,18 +164,18 @@ TEXTOS = {
     "boto_girar": ("Girar-me", "Girarme", "Turn"),
     "boto_so": ("So", "Sonido", "Sound"),
     "boto_avis": ("Notificació", "Notificación", "Notification"),
-    "avisos_nota": ("Verd = activat. Val per a la pesca i el clicker. «Girar-me» fa mitja volta. Un jugador compta "
-                    "quan apareix el seu nom (blanc o gris) a la vista; els que ja hi eren en engegar, no. «Si em "
-                    "mouen» para i canvia de casella des de General; «Si l'eina es trenca», amb «Parar abans que "
-                    "l'eina es trenqui» de General.",
-                    "Verde = activado. Vale para la pesca y el clicker. «Girarme» da media vuelta. Un jugador cuenta "
-                    "cuando aparece su nombre (blanco o gris) a la vista; los que ya estaban al activar, no. «Si me "
-                    "mueven» para y cambia de casilla desde General; «Si la herramienta se rompe», con «Parar antes "
-                    "de que la herramienta se rompa» de General.",
-                    "Green = on. Works for fishing and the clicker. «Turn» turns 180°. A player counts when their "
-                    "name (white or grey) shows up in view; those already there when starting don't. «If I get "
-                    "moved» stops and switches slot from General; «If the tool breaks», with «Stop before the tool "
-                    "breaks» in General."),
+    "avisos_nota": ("Verd = activat. Val per a la pesca i el clicker. Cada avís pot parar, fer so i enviar notificació "
+                    "(l'últim és per quan ja ha parat sol). «Girar-me» fa mitja volta. Un jugador compta quan apareix "
+                    "el seu nom (blanc o gris) a la vista; els que ja hi eren en engegar, no. La casella on canviar "
+                    "en «Si em mouen» es tria a General.",
+                    "Verde = activado. Vale para la pesca y el clicker. Cada aviso puede parar, hacer sonido y enviar "
+                    "notificación (el último es para cuando ya ha parado solo). «Girarme» da media vuelta. Un jugador "
+                    "cuenta cuando aparece su nombre (blanco o gris) a la vista; los que ya estaban al activar, no. "
+                    "La casilla a la que cambiar en «Si me mueven» se elige en General.",
+                    "Green = on. Works for fishing and the clicker. Each alert can stop, play a sound and notify "
+                    "(the last one is for when it has already stopped). «Turn» turns 180°. A player counts when "
+                    "their name (white or grey) shows up in view; those already there when starting don't. The slot "
+                    "to switch to on «If I get moved» is chosen in General."),
     "jugador": ("Ha aparegut un jugador a la vista.", "Ha aparecido un jugador a la vista.", "A player showed up in view."),
     "limit_fet": ("El clicker ha arribat al límit ({n} clics).", "El clicker ha llegado al límite ({n} clics).",
                   "The clicker reached the limit ({n} clicks)."),
@@ -313,7 +319,7 @@ TEXTOS = {
 • «Com clica»: «Clics» fa clics repetits; «Mantingut (minar)» deixa el botó (o la tecla) premut tota l'estona, com per minar, i el deixa anar en aturar. En mode «Toggle», a més, el deixa anar i el torna a prémer cada minut (només amb el joc al davant) per si el joc l'ha perdut.
 • Cercle de càmera (⚙ Ajustos > Anti-AFK, val per a la pesca i el clicker): cada 30-60 s fa un cercle petit amb la càmera i la deixa on era, perquè el servidor no et vegi AFK. Mentre clica, només ho fa amb el joc al davant, i durant ~1 s va amb el ratolí.
 • «Parar abans que l'eina es trenqui» (⚙ Ajustos > General, val per a la pesca i el clicker): mira la barra de durabilitat de l'eina i para quan és ben vermella (~10 % o menys). Al clicker, la casella és «auto» (la que tens a la mà) o un número 1-9. Cal posar l'«Escala de la interfície» del joc a General. Si no pot veure l'eina (joc minimitzat, menú obert, HUD amagada o escala mal posada), també para i diu què fer.
-• ⚙ Ajustos > Avisos (val per a la pesca i el clicker): per a cada cosa que passa, tries per separat si fa un so i si mostra una notificació a l'escriptori (verd = activat). «Si em peguen» (els cors baixen; qualsevol mal compta) també pot parar de cop i fer mitja volta, i et deixa el joc al davant. «Si apareix un jugador» (surt el nom d'algú a la vista; tu, sense nom, no comptes, ni els que ja hi eren en engegar) també pot parar.
+• ⚙ Ajustos > Avisos (val per a la pesca i el clicker): per a cada cosa que passa, tries per separat si s'atura, si fa un so i si mostra una notificació a l'escriptori (verd = activat). «Si em peguen» (els cors baixen; qualsevol mal compta) també pot fer mitja volta, i et deixa el joc al davant. «Si apareix un jugador» (surt el nom d'algú a la vista; tu, sense nom, no comptes, ni els que ja hi eren en engegar) també pot parar.
 • «Menjar sol» (⚙ Ajustos > General, val per a la pesca i el clicker): quan queden 4 cuixetes o menys, passa a la casella del menjar, menja (~2 s amb el joc al davant) i torna a la casella d'abans.
 • STOP l'atura de seguida.
 
@@ -331,7 +337,7 @@ Alguns servidors no permeten els autoclickers: comprova'n les normes.""",
 • «Cómo clica»: «Clics» hace clics repetidos; «Mantenido (minar)» deja el botón (o la tecla) pulsado todo el rato, como para minar, y lo suelta al detenerse. En modo «Toggle», además, lo suelta y lo vuelve a pulsar cada minuto (solo con el juego delante) por si el juego lo ha perdido.
 • Círculo de cámara (⚙ Ajustes > Anti-AFK, vale para la pesca y el clicker): cada 30-60 s hace un círculo pequeño con la cámara y la deja donde estaba, para que el servidor no te vea AFK. Mientras clica, solo lo hace con el juego delante, y durante ~1 s usa el ratón.
 • «Parar antes de que la herramienta se rompa» (⚙ Ajustes > General, vale para la pesca y el clicker): mira la barra de durabilidad de la herramienta y para cuando es bien roja (~10 % o menos). En el clicker, la casilla es «auto» (la que tienes en la mano) o un número 1-9. Hay que poner la «Escala de interfaz» del juego en General. Si no puede ver la herramienta (juego minimizado, menú abierto, HUD oculta o escala mal puesta), también para y dice qué hacer.
-• ⚙ Ajustes > Avisos (vale para la pesca y el clicker): para cada cosa que pasa, eliges por separado si hace un sonido y si muestra una notificación en el escritorio (verde = activado). «Si me pegan» (bajan los corazones; cuenta cualquier daño) también puede parar de golpe y dar media vuelta, y te deja el juego delante. «Si aparece un jugador» (sale el nombre de alguien a la vista; tú, sin nombre, no cuentas, ni los que ya estaban al activar) también puede parar.
+• ⚙ Ajustes > Avisos (vale para la pesca y el clicker): para cada cosa que pasa, eliges por separado si se detiene, si hace un sonido y si muestra una notificación en el escritorio (verde = activado). «Si me pegan» (bajan los corazones; cuenta cualquier daño) también puede dar media vuelta, y te deja el juego delante. «Si aparece un jugador» (sale el nombre de alguien a la vista; tú, sin nombre, no cuentas, ni los que ya estaban al activar) también puede parar.
 • «Comer solo» (⚙ Ajustes > General, vale para la pesca y el clicker): cuando quedan 4 muslos o menos, pasa a la casilla de la comida, come (~2 s con el juego delante) y vuelve a la casilla de antes.
 • STOP lo detiene enseguida.
 
@@ -349,7 +355,7 @@ Algunos servidores no permiten los autoclickers: comprueba sus normas.""",
 • «How it clicks»: «Clicks» makes repeated clicks; «Held (mining)» keeps the button (or key) pressed the whole time, as for mining, and releases it when stopped. In «Toggle» mode it also releases and presses it again every minute (only with the game in front) in case the game lost it.
 • Camera circle (⚙ Settings > Anti-AFK, for both fishing and the clicker): every 30-60 s makes a small camera circle and returns it where it was, so the server doesn't see you AFK. While clicking, only with the game in front; for ~1 s it uses the mouse.
 • «Stop before the tool breaks» (⚙ Settings > General, for both fishing and the clicker): watches the tool's durability bar and stops when it is deep red (~10 % or less). In the clicker, the slot is «auto» (the one in your hand) or a number 1-9. Set the game's «GUI Scale» in General. If it can't see the tool (game minimised, a menu open, HUD hidden or wrong scale), it also stops and says what to do.
-• ⚙ Settings > Alerts (for both fishing and the clicker): for each thing that happens, choose separately whether it plays a sound and shows a desktop notification (green = on). «If I get hit» (your hearts go down; any damage counts) can also stop at once and turn 180°, leaving the game in front. «If a player shows up» (someone's name appears in view; you have no name and don't count, nor do those already there when starting) can also stop.
+• ⚙ Settings > Alerts (for both fishing and the clicker): for each thing that happens, choose separately whether it stops, plays a sound and shows a desktop notification (green = on). «If I get hit» (your hearts go down; any damage counts) can also turn 180°, leaving the game in front. «If a player shows up» (someone's name appears in view; you have no name and don't count, nor do those already there when starting) can also stop.
 • «Eat automatically» (⚙ Settings > General, for both fishing and the clicker): at 4 drumsticks or less it switches to the food slot, eats (~2 s with the game in front) and switches back.
 • STOP stops it at once.
 

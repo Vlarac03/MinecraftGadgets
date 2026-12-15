@@ -101,6 +101,7 @@ class Clicker:
         self.recents = collections.deque()  # moments dels clics de l'últim segon
         self.joc = ""              # on és el joc, per al registre
         self.eina_abans = None     # l'última mirada a l'eina, per al registre
+        self.eina_avisada = ""     # últim avís de durabilitat sense parar, per no repetir-lo
         self.gana = pesca.Gana()   # menjar sol (pesca.MENJAR)
         self.guaita = None         # mira si apareix un jugador (pesca.Guaita), mentre clica
         self.msg_gana = ""         # l'últim que ha fet o el problema amb el menjar, per a la finestra
@@ -165,6 +166,7 @@ class Clicker:
         self.guaita = pesca.Guaita(hwnd) if hwnd else None
         self.gana = pesca.Gana()
         self.joc, self.eina_abans = "", None
+        self.eina_avisada = ""
         self.msg_gana = ""
         log.info("Clicker ENGEGAT %s", self.per_registre())
         self.clicant = True
@@ -238,10 +240,9 @@ class Clicker:
             self.reprem = ara + 0.5
 
     def mira_mogut(self):
-        """Si t'han pegat, fa el que s'ha triat (pesca.Cops, pesca.cop); si t'han mogut (teletransport, empenta), para i
-        treu l'eina de la mà (pesca.Vigia)."""
+        """Si t'han pegat, apareix un jugador o t'han mogut (teletransport, empenta), fa el que s'ha triat."""
         hwnd = self.finestra()
-        if not ((pesca.MOGUT or any(pesca.PEGAT.values()) or self.guaita) and hwnd) or user32.IsIconic(hwnd):
+        if not ((pesca.MOGUT or any(pesca.AVISOS["mogut"].values()) or any(pesca.PEGAT.values()) or self.guaita) and hwnd) or user32.IsIconic(hwnd):
             return
         try:
             img = pesca.capturar(hwnd)
@@ -258,12 +259,18 @@ class Clicker:
                 self.atura("jugador a la vista")
                 self.deixa()
             self.error = pesca.jugador()
-        elif pesca.MOGUT and self.vigia.mogut(img, hwnd):
-            self.error = t("mogut", n=pesca.MOGUT)
-            pesca.avis("mogut", self.error)
-            self.atura("m'han mogut")
-            self.deixa()             # abans de canviar de casella, que no quedi el botó premut
-            pesca.treu_eina(hwnd, pesca.MOGUT)
+        elif (pesca.MOGUT or any(pesca.AVISOS["mogut"].values())) and self.vigia.mogut(img, hwnd):
+            if pesca.AVISOS["mogut"]["parar"]:
+                self.error = t("mogut", n=pesca.MOGUT) if pesca.MOGUT else t("mogut_sense_casella")
+                pesca.avis("mogut", self.error)
+                self.atura("m'han mogut")
+                self.deixa()         # abans de canviar de casella, que no quedi el botó premut
+                if pesca.MOGUT:
+                    pesca.treu_eina(hwnd, pesca.MOGUT)
+            else:
+                self.error = t("mogut_avis")
+                pesca.avis("mogut", self.error)
+                self.vigia.reinicia()
 
     def mou_camera(self):
         """Cercle petit amb la càmera (el de Pesca). En segon pla el joc no en fa cas: com la pesca, el porta
@@ -298,6 +305,9 @@ class Clicker:
         missatge = self.gana.fes(hwnd)
         if missatge:
             self.msg_gana = missatge
+        if self.gana.avis and pesca.AVISOS["menjar"]["parar"]:
+            self.error = self.gana.avis
+            self.atura(self.error)
         self.vigia.reinicia()        # en menjar, la vista no és la d'abans
 
     def per_segon(self):
@@ -378,7 +388,7 @@ class Clicker:
                 abans = prem
                 proper = time.perf_counter()
             ara = time.perf_counter()
-            if self.clicant and pesca.PROTEGIR and ara - mirat >= 0.5:
+            if self.clicant and (pesca.PROTEGIR or any(pesca.AVISOS["eina"].values())) and ara - mirat >= 0.5:
                 mirat = ara
                 vermella = self.mira_eina()
                 if (vermella, self.vista) != self.eina_abans:
@@ -386,15 +396,23 @@ class Clicker:
                     log.info("Eina: %s (casella %d)",
                              {None: "no la veig", False: "bé", True: "VERMELLA"}[vermella], self.vista)
                 self.cec = self.cec + 1 if vermella is None else 0
+                msg = ""
                 if vermella:
-                    self.error = t("eina_vermella")
-                    self.atura(self.error)
-                    pesca.avis("eina", self.error)
+                    msg = t("eina_vermella")
                 # sense haver-la vist mai no comença; si la perd, espera 5 s (un menú que s'obre i es tanca)
                 elif vermella is None and (self.cec >= 10 or not self.vista):
-                    self.error = t("eina_no_la_veig") + self.motiu
-                    self.atura(self.error)
-                    pesca.avis("eina", self.error)
+                    msg = t("eina_no_la_veig") + self.motiu
+                elif vermella is False:
+                    self.eina_avisada = ""
+                if msg:
+                    if pesca.AVISOS["eina"]["parar"]:
+                        self.error = msg
+                        self.atura(self.error)
+                        pesca.avis("eina", self.error)
+                    elif self.eina_avisada != msg:
+                        self.eina_avisada = msg
+                        self.error = msg
+                        pesca.avis("eina", msg)
             if self.clicant and ara - mirat_joc >= 0.5:
                 mirat_joc = ara
                 self.mira_joc()

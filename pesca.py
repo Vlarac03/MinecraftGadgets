@@ -61,14 +61,14 @@ ACTIU = {"CAMERA": True, "PAS": True, "VENDA": True}  # quines accions anti-AFK 
 PROTEGIR = False      # parar abans que la canya es trenqui (barra de durabilitat vermella)
 ESCALA = 2            # «Escala de la interfície» del joc
 MOGUT = 0             # si t'han mogut, parar i passar a aquesta casella (1-9); 0 = no ho vigila
-# què fa quan passa cada cosa, tot per separat: so i notificació a l'escriptori, i en alguns casos parar o girar-se
+# què fa quan passa cada cosa, tot per separat: parar, so i notificació a l'escriptori (i girar-se si et peguen)
 AVISOS = {
     "pegat": {"parar": False, "girar": False, "so": False, "avis": False},   # els cors baixen
     "jugador": {"parar": False, "so": False, "avis": False},                 # apareix un nom de jugador a la vista
-    "mogut": {"so": False, "avis": False},       # t'han mogut (parar i la casella: MOGUT)
-    "eina": {"so": False, "avis": False},        # l'eina o la canya es trenca o no es veu (parar: PROTEGIR)
-    "menjar": {"so": False, "avis": False},      # s'ha acabat el menjar o no es veu la gana
-    "parat": {"so": False, "avis": False},       # la pesca o el clicker paren sols per un altre motiu
+    "mogut": {"parar": False, "so": False, "avis": False},                   # t'han mogut (casella: MOGUT)
+    "eina": {"parar": False, "so": False, "avis": False},                    # l'eina o la canya es trenca o no es veu
+    "menjar": {"parar": False, "so": False, "avis": False},                  # s'ha acabat el menjar o no es veu la gana
+    "parat": {"so": False, "avis": False},                                   # la pesca o el clicker ja han parat sols
 }
 PEGAT = AVISOS["pegat"]
 JUGADOR = AVISOS["jugador"]
@@ -866,10 +866,10 @@ def _pescar(hwnd, parar, avisa, guaita):
     peixos = fallades = 0
     vigia = Vigia()
     cops = Cops()
+    eina_avisada = ""
 
     def mogut(img):
-        """Si t'han pegat o apareix un jugador, fa el que s'ha triat (cop, jugador); si t'han mogut, treu la canya de
-        la mà. Cert si la pesca s'ha d'aturar."""
+        """Si t'han pegat, apareix un jugador o t'han mogut, fa el que s'ha triat; cert si la pesca s'ha d'aturar."""
         if any(PEGAT.values()) and cops.pegat(img, hwnd):
             avisa(cop(hwnd))     # sense «parar», la pesca continua
             if PEGAT["parar"]:
@@ -879,11 +879,18 @@ def _pescar(hwnd, parar, avisa, guaita):
             avisa(jugador())
             if JUGADOR["parar"]:
                 return True
-        if MOGUT and vigia.mogut(img, hwnd):
-            treu_eina(hwnd, MOGUT)
-            avisa(t("mogut", n=MOGUT))
-            avis("mogut", t("mogut", n=MOGUT))
-            return True
+        if (MOGUT or any(AVISOS["mogut"].values())) and vigia.mogut(img, hwnd):
+            if AVISOS["mogut"]["parar"]:
+                if MOGUT:
+                    treu_eina(hwnd, MOGUT)
+                msg = t("mogut", n=MOGUT) if MOGUT else t("mogut_sense_casella")
+                avisa(msg)
+                avis("mogut", msg)
+                return True
+            msg = t("mogut_avis")
+            avisa(msg)
+            avis("mogut", msg)
+            vigia.reinicia()
         return False
     prox_camera = time.time() + random.uniform(*CAMERA)
     prox_pas = time.time() + random.uniform(*PAS)
@@ -910,15 +917,23 @@ def _pescar(hwnd, parar, avisa, guaita):
             missatge = gana_.fes(hwnd)
             if missatge:
                 avisa(missatge)
+            if gana_.avis and AVISOS["menjar"]["parar"]:
+                return
             vigia.reinicia()
             if parar.is_set():
                 break
-        if PROTEGIR:                         # abans de cada llançament: la canya ja és recollida
+        if PROTEGIR or any(AVISOS["eina"].values()):   # abans de cada llançament: la canya ja és recollida
             perill = perill_canya(hwnd, parar)
             if perill:
                 avisa(perill)
-                avis("eina", perill)
-                return
+                if AVISOS["eina"]["parar"]:
+                    avis("eina", perill)
+                    return
+                if eina_avisada != perill:
+                    eina_avisada = perill
+                    avis("eina", perill)
+            else:
+                eina_avisada = ""
             if parar.is_set():
                 break
         if user32.IsIconic(hwnd):
@@ -974,7 +989,7 @@ def _pescar(hwnd, parar, avisa, guaita):
                     continue
                 peixos += 1
                 avisa(t("peix_n", n=peixos, ms=ms)
-                      + (t("vigilant_canya") if PROTEGIR else ""))
+                      + (t("vigilant_canya") if (PROTEGIR or any(AVISOS["eina"].values())) else ""))
                 break
         else:
             clic(hwnd)                           # no ha picat: recull igualment

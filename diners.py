@@ -61,12 +61,20 @@ def carrega_config():
         mogut = desat.get("MOGUT", 0)
         pesca.MOGUT = mogut if isinstance(mogut, int) and 0 <= mogut <= 9 else 0
         pesca.MENJAR = desat.get("MENJAR") is True
-        for cosa, triat in (desat.get("AVISOS") or {}).items():
-            if cosa in pesca.AVISOS and isinstance(triat, dict):
-                pesca.AVISOS[cosa].update({k: v is True for k, v in triat.items() if k in pesca.AVISOS[cosa]})
         casella = desat.get("MENJAR_CASELLA", pesca.MENJAR_CASELLA)
         pesca.MENJAR_CASELLA = casella if isinstance(casella, int) and 1 <= casella <= 9 else 9
         pesca.PROTEGIR = bool(desat.get("PROTEGIR")) or (desat.get("CLICKER") or {}).get("durab") is True
+        avisos_desats = desat.get("AVISOS") or {}
+        for cosa, triat in avisos_desats.items():
+            if cosa in pesca.AVISOS and isinstance(triat, dict):
+                pesca.AVISOS[cosa].update({k: v is True for k, v in triat.items() if k in pesca.AVISOS[cosa]})
+        # migració des de v2.11.0: «mogut» i «eina» hereten parar de MOGUT i PROTEGIR si no hi era desat
+        if not isinstance(avisos_desats.get("mogut"), dict) or "parar" not in avisos_desats["mogut"]:
+            pesca.AVISOS["mogut"]["parar"] = pesca.MOGUT > 0
+        if not isinstance(avisos_desats.get("eina"), dict) or "parar" not in avisos_desats["eina"]:
+            pesca.AVISOS["eina"]["parar"] = pesca.PROTEGIR
+        else:
+            pesca.PROTEGIR = pesca.AVISOS["eina"]["parar"]
     except (OSError, ValueError, AttributeError, TypeError):
         return                     # sense fitxer o fitxer espatllat: valors per defecte
     try:
@@ -190,6 +198,8 @@ class App:
         clicker = Pestanya(arrel, seccions)
         self.clicker = clicker.c
         self.clicker.ocupat = lambda: self.fil is not None and self.fil.is_alive()
+        self.pinta_avis = {}
+        self.opt_protegir = None
         # el que val per a la pesca i el clicker alhora va a General i Anti-AFK; Clicker només té el seu
         aj = {"general": self.ajustos_generals(seccions), "antiafk": self.ajustos_antiafk(seccions),
               "clicker": clicker.aj, "avisos": self.ajustos_avisos(seccions)}
@@ -347,6 +357,11 @@ class App:
         def canvia(cosa, clau, b):
             pesca.AVISOS[cosa][clau] = not pesca.AVISOS[cosa][clau]
             pinta(cosa, clau, b)
+            if (cosa, clau) == ("eina", "parar"):
+                pesca.PROTEGIR = pesca.AVISOS["eina"]["parar"]
+                if self.opt_protegir:
+                    self.opt_protegir.valor = pesca.PROTEGIR
+                    self.opt_protegir.pinta()
             desa_config()
         for r, (cosa, botons) in enumerate(pesca.AVISOS.items()):
             tk.Label(w, text=t("avis_" + cosa), anchor="w", bg=FONS, fg="#e8e8e8", font=("Segoe UI", 11)).grid(
@@ -357,6 +372,7 @@ class App:
                 b = tk.Button(marc, text=t("boto_" + clau), padx=8, bd=0, **BOTO)
                 b.config(command=lambda c=cosa, k=clau, b=b: canvia(c, k, b))
                 b.pack(side="left", padx=(0, 2))
+                self.pinta_avis[(cosa, clau)] = lambda c=cosa, k=clau, b=b: pinta(c, k, b)
                 pinta(cosa, clau, b)
         tk.Label(w, text=t("avisos_nota"), anchor="w", justify="left", wraplength=420, bg=FONS, fg="#8b8b8b",
                  font=("Segoe UI", 8)).grid(row=len(pesca.AVISOS), column=0, columnspan=2, sticky="w", pady=(8, 0))
@@ -409,11 +425,19 @@ class App:
 
         def protegir(v):
             pesca.PROTEGIR = v       # la pesca ho mira abans de cada llançament i el clicker cada 0,5 s
+            pesca.AVISOS["eina"]["parar"] = v
+            if ("eina", "parar") in self.pinta_avis:
+                self.pinta_avis[("eina", "parar")]()
             desa_config()
-        fila(3, t("protegir_eina"), Opcions(w, ((False, t("no")), (True, t("si"))), pesca.PROTEGIR, protegir))
+        self.opt_protegir = fila(3, t("protegir_eina"), Opcions(w, ((False, t("no")), (True, t("si"))), pesca.PROTEGIR, protegir))
 
         def mogut(v):
+            abans = pesca.MOGUT
             pesca.MOGUT = v          # la pesca ho mira a cada foto i el clicker cada 0,5 s
+            if abans == 0 and v > 0:
+                pesca.AVISOS["mogut"]["parar"] = True
+                if ("mogut", "parar") in self.pinta_avis:
+                    self.pinta_avis[("mogut", "parar")]()
             desa_config()
         fila(4, t("mogut_ajust"), Opcions(w, [(0, t("no"))] + [(n, str(n)) for n in range(1, 10)],
                                            pesca.MOGUT, mogut))
