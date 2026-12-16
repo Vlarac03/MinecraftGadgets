@@ -50,7 +50,7 @@ En **⚙ Ajustes › General**, **Buscar actualizaciones** busca una release má
 
 ## Uso
 
-Abre `MinecraftGadgets.exe` (de Releases) o `python diners.py`. Pesca: ponte delante del agua con una caña en la mano y pulsa **▶ Activar la pesca** o la tecla de activación (por defecto `6`). Clicker: abre la pestaña **Clicker**, elige las opciones en **⚙ Ajustes › Clicker** y pulsa la tecla de activación. La misma tecla controla la pestaña que tienes abierta; la pesca y el clicker nunca van a la vez.
+Abre `MinecraftGadgets.exe` (de Releases) o haz doble clic en `MinecraftGadgets.bat` (con Python 3.13; útil si el Control Inteligente de Aplicaciones de Windows bloquea el exe sin firmar). Pesca: ponte delante del agua con una caña en la mano y pulsa **▶ Activar la pesca** o la tecla de activación (por defecto `6`). Clicker: abre la pestaña **Clicker**, elige las opciones en **⚙ Ajustes › Clicker** y pulsa la tecla de activación. La misma tecla controla la pestaña que tienes abierta; la pesca y el clicker nunca van a la vez.
 
 En **⚙ Ajustes › General** también están el idioma (castellano, catalán o inglés; por defecto, el de Windows), la escala de interfaz del juego (la usan las dos protecciones de herramienta) y *siempre delante*.
 

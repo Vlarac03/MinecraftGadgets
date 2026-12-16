@@ -50,7 +50,7 @@ In **⚙ Settings › General**, **Check for updates** looks for a newer release
 
 ## Usage
 
-Run `MinecraftGadgets.exe` (from Releases) or `python diners.py`. Fishing: stand in front of the water holding a fishing rod and press **▶ Start fishing** or the activation key (default `6`). Clicker: open the **Clicker** tab, choose the options in **⚙ Settings › Clicker** and press the activation key. The same key drives whichever of the two tabs is open; fishing and the clicker never run at the same time.
+Run `MinecraftGadgets.exe` (from Releases), or double-click `MinecraftGadgets.bat` (requires Python 3.13; useful if Windows Smart App Control blocks the unsigned exe). Fishing: stand in front of the water holding a fishing rod and press **▶ Start fishing** or the activation key (default `6`). Clicker: open the **Clicker** tab, choose the options in **⚙ Settings › Clicker** and press the activation key. The same key drives whichever of the two tabs is open; fishing and the clicker never run at the same time.
 
 **⚙ Settings › General** also has the language (English, Catalan or Spanish; the Windows language by default), the game's GUI scale (used by both tool protections) and *always on top*.
 
@@ -76,6 +76,7 @@ Run `MinecraftGadgets.exe` (from Releases) or `python diners.py`. Fishing: stand
 | `pesca.py` | Capture, bobber detection, reeling and anti-AFK actions |
 | `logo.py` | Draws the icon |
 | `build.ps1` | Builds the single-file executable |
+| `MinecraftGadgets.bat` | Installs dependencies if needed and launches the app with Python (no console window) |
 
 ## Disclaimer
 
