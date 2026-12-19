@@ -235,6 +235,7 @@ def amb_joc_al_davant(hwnd, accio, tancar=None):
         tanca(hwnd)
         time.sleep(0.1)
         if abans and abans != hwnd:
+            pesca.al_fons(hwnd)
             user32.SetForegroundWindow(abans)
             time.sleep(0.1)
             user32.SetCursorPos(cursor.x, cursor.y)

@@ -296,6 +296,13 @@ def inactiu():
     return ((ctypes.windll.kernel32.GetTickCount() - e.dwTime) & 0xFFFFFFFF) / 1000
 
 
+def al_fons(hwnd):
+    """Envia la finestra al fons de l'ordre Z perquè totes les finestres que hi havia al davant hi quedin."""
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                    ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+    user32.SetWindowPos(hwnd, ctypes.c_void_p(1), 0, 0, 0, 0, 0x0013)  # HWND_BOTTOM, NOSIZE|NOMOVE|NOACTIVATE
+
+
 def al_davant(hwnd, accio, clica=True, torna=True):
     """Porta el joc al davant, fa l'acció amb ratolí/teclat reals i torna on eres (si torna)."""
     abans = user32.GetForegroundWindow()
@@ -313,6 +320,7 @@ def al_davant(hwnd, accio, clica=True, torna=True):
     accio()
     time.sleep(0.2)
     if torna and abans and abans != hwnd:
+        al_fons(hwnd)
         user32.SetForegroundWindow(abans)
         time.sleep(0.1)
         user32.SetCursorPos(cursor.x, cursor.y)  # el joc el deixa al mig de la seva finestra
