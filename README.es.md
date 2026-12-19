@@ -31,6 +31,8 @@
 - **Cómo clica:** clics repetidos, o *mantenido* (deja el botón o la tecla pulsados todo el rato, para minar, y los suelta al detenerse).
 - **Mover la cámara (anti-AFK):** opcionalmente hace un pequeño círculo de cámara cada 30-60 s (el mismo rango que la pestaña de pesca), solo con la ventana del juego delante.
 - **Parar cuando la herramienta está a punto de romperse:** opcionalmente vigila la barra de durabilidad de la herramienta que tienes en la mano (o de una casilla fija; hay que indicar la escala de la interfaz del juego) y detiene el Clicker cuando la barra está roja (queda un 10 % o menos). También se detiene, y dice qué arreglar, si no puede ver la herramienta (juego minimizado, un menú abierto, HUD oculta o escala mal puesta).
+- **Venta automática (`/shop`):** activable directamente en la pestaña Clicker en modo *mantenido* (minar). A intervalos aleatorios (configurables en **⚙ Ajustes › Clicker**, con decimales, por defecto `1.5`–`2` min; el temporizador se conserva al parar y volver a activar), pausa el picado, vende *Recursos* y *Tierra y piedra* en `/shop`, cierra el menú y vuelve a minar. Espera a que cada pantalla cambie de verdad y añade pequeñas pausas aleatorias entre clics.
+- **Compra automática de libros XP (`/encantamientos`):** activable directamente en la pestaña Clicker en modo *clics*. Lee el nivel de experiencia sobre la barra y, al llegar al nivel elegido (**30**, **60** o **90**), abre `/encantamientos`, elige el tipo de libro (*Pico, Espada, Pala, Hacha, Arco, Azada, Caña, Armadura*), compra y confirma, comprueba que la XP ha bajado y vuelve a clicar.
 - Todas las opciones del Clicker se recuerdan entre sesiones.
 
 ## Registro

@@ -31,6 +31,8 @@
 - **How to click:** repeated clicks, or *held* (keeps the button or key pressed the whole time, for mining, and releases it when stopped).
 - **Move the camera (anti-AFK):** optionally makes a small camera circle every 30–60 s (same range as the fishing tab), only while the game window is in front.
 - **Stop when the tool is about to break:** optionally watches the durability bar of the tool in your hand (or of a fixed hotbar slot; set the game's GUI scale) and stops the Clicker when the bar turns red (about 10 % left or less). It also stops, and says what to fix, if it cannot see the tool (game minimised, a menu open, HUD hidden or wrong GUI scale).
+- **Auto sell (`/shop`):** toggled directly on the Clicker tab in *held* (mining) mode. At random intervals (configurable in **⚙ Settings › Clicker**, decimals supported, default `1.5`–`2` min; timer kept across stop/start cycles), pauses mining, sells *Recursos* and *Tierra y piedra* via `/shop`, closes the menu, and resumes mining. Waits for each menu screen to actually change and adds small random pauses between clicks.
+- **Auto buy XP books (`/encantamientos`):** toggled directly on the Clicker tab in *clicks* mode. Reads the XP level above the hotbar and, when reaching the chosen level (**30**, **60** or **90**), opens `/encantamientos`, selects the chosen book type (*Pico, Espada, Pala, Hacha, Arco, Azada, Caña, Armadura*), buys and confirms it, verifies XP dropped, and resumes clicking.
 - All Clicker options are remembered between sessions.
 
 ## Log
@@ -70,6 +72,7 @@ Run `MinecraftGadgets.exe` (from Releases), or double-click `MinecraftGadgets.ba
 |---|---|
 | `diners.py` | Main window with the tabs, dashboard, chat parser and the start/stop button |
 | `clicker.py` | Clicker tab and its click loop |
+| `accions.py` | XP level reader and automated `/shop` and `/encantamientos` menu actions |
 | `actualitza.py` | Update check and install from the latest GitHub release |
 | `textos.py` | All interface texts in Catalan, Spanish and English |
 | `registre.py` | Log of what the app does, to find out why something stopped |

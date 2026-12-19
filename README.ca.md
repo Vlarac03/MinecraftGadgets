@@ -31,6 +31,8 @@
 - **Com clica:** clics repetits, o *mantingut* (deixa el botó o la tecla premuts tota l'estona, per minar, i els deixa anar en aturar).
 - **Moure la càmera (anti-AFK):** opcionalment fa un petit cercle de càmera cada 30-60 s (el mateix rang que la pestanya de pesca), només amb la finestra del joc al davant.
 - **Parar quan l'eina és a punt de trencar-se:** opcionalment vigila la barra de durabilitat de l'eina que tens a la mà (o d'una casella fixa; cal indicar l'escala de la interfície del joc) i atura el Clicker quan la barra és vermella (queda un 10 % o menys). També s'atura, i diu què cal arreglar, si no pot veure l'eina (joc minimitzat, un menú obert, HUD amagada o escala mal posada).
+- **Venda automàtica (`/shop`):** activable directament a la pestanya Clicker en mode *mantingut* (minar). A intervals aleatoris (configurables a **⚙ Ajustos › Clicker**, amb decimals, per defecte `1.5`–`2` min; el temporitzador es conserva en parar i tornar a engegar), pausa el picat, ven *Recursos* i *Tierra y piedra* a `/shop`, tanca el menú i torna a minar. Espera que cada pantalla canviï de veritat i afegeix petites pauses aleatòries entre clics.
+- **Compra automàtica de llibres XP (`/encantamientos`):** activable directament a la pestanya Clicker en mode *clics*. Llegeix el nivell d'experiència sobre la barra i, en arribar al nivell triat (**30**, **60** o **90**), obre `/encantamientos`, tria el tipus de llibre (*Pico, Espada, Pala, Hacha, Arco, Azada, Caña, Armadura*), compra i confirma, comprova que l'XP ha baixat i torna a clicar.
 - Totes les opcions del Clicker es recorden entre sessions.
 
 ## Registre
