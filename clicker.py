@@ -18,6 +18,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import messagebox
 
+import accions
 import pesca
 from pesca import barra_objectes, casella_triada, eina_trencant, user32  # noqa: F401
 from registre import CARPETA, log
@@ -33,7 +34,8 @@ CLIC_VK = {"esquerre": 0x01, "mig": 0x04, "dret": 0x02}
 
 # els ajustos de Pesca i del Clicker es desen junts (el Clicker, sota la clau «CLICKER»)
 CONFIG = os.path.join(CARPETA, "config.json")
-DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on", "fixa", "mantingut")
+DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on", "fixa", "mantingut",
+            "shop_actiu", "shop_min", "shop_max", "enc_actiu", "enc_nivell", "enc_tipus")
 
 
 def llegeix_config():
@@ -105,6 +107,15 @@ class Clicker:
         self.gana = pesca.Gana()   # menjar sol (pesca.MENJAR)
         self.guaita = None         # mira si apareix un jugador (pesca.Guaita), mentre clica
         self.msg_gana = ""         # l'últim que ha fet o el problema amb el menjar, per a la finestra
+        self.shop_actiu = False
+        self.shop_min = 1.5
+        self.shop_max = 2.0
+        self.prox_shop = 0.0
+        self.enc_actiu = False
+        self.enc_nivell = 30
+        self.enc_tipus = "espada"
+        self.prox_xp = 0.0
+        self.msg_accio = ""
         atexit.register(self.deixa)  # que no es quedi el botó premut en tancar l'app
         threading.Thread(target=self.fil, daemon=True).start()
 
@@ -129,6 +140,18 @@ class Clicker:
                 self.cps = min(max(float(d["cps"]), 1), 100)
             if isinstance(d.get("limit"), int):
                 self.limit = max(d["limit"], 0)
+            if isinstance(d.get("shop_actiu"), bool):
+                self.shop_actiu = d["shop_actiu"]
+            if isinstance(d.get("shop_min"), (int, float)) and isinstance(d.get("shop_max"), (int, float)):
+                a, b = float(d["shop_min"]), float(d["shop_max"])
+                if 0.1 <= a <= b <= 120:
+                    self.shop_min, self.shop_max = a, b
+            if isinstance(d.get("enc_actiu"), bool):
+                self.enc_actiu = d["enc_actiu"]
+            if d.get("enc_nivell") in accions.NIVELLS_LLIBRE:
+                self.enc_nivell = d["enc_nivell"]
+            if d.get("enc_tipus") in accions.TIPUS_LLIBRE:
+                self.enc_tipus = d["enc_tipus"]
         except (TypeError, ValueError):
             pass
 
@@ -168,6 +191,10 @@ class Clicker:
         self.joc, self.eina_abans = "", None
         self.eina_avisada = ""
         self.msg_gana = ""
+        self.msg_accio = ""
+        if self.prox_shop <= 0:
+            self.prox_shop = time.time() + random.uniform(self.shop_min * 60, self.shop_max * 60)
+        self.prox_xp = time.time() + 2.0
         log.info("Clicker ENGEGAT %s", self.per_registre())
         self.clicant = True
 
@@ -310,6 +337,51 @@ class Clicker:
             self.atura(self.error)
         self.vigia.reinicia()        # en menjar, la vista no és la d'abans
 
+    def ven_shop(self):
+        """Pausa el picat, ven Recursos i Tierra y piedra a /shop i reprèn."""
+        hwnd = self.finestra()
+        if not hwnd or user32.IsIconic(hwnd):
+            self.prox_shop = time.time() + 30.0
+            return
+        self.deixa()
+        ok = accions.vendre_shop(hwnd, pesca.ESCALA)
+        self.msg_accio = t("shop_fet") if ok else t("shop_fallat")
+        self.prox_shop = time.time() + (random.uniform(self.shop_min * 60, self.shop_max * 60) if ok else 30.0)
+        self.vigia.reinicia()
+
+    def mira_xp(self):
+        """Si el nivell d'XP arriba a enc_nivell, compra el llibre triat a /encantamientos."""
+        hwnd = self.finestra()
+        if not hwnd or user32.IsIconic(hwnd) or (user32.GetForegroundWindow() == hwnd and pesca.cursor_visible()):
+            self.prox_xp = time.time() + 3.0
+            return False
+        try:
+            img = pesca.capturar(hwnd)
+        except OSError:
+            self.prox_xp = time.time() + 3.0
+            return False
+        xp = accions.nivell_xp(img, pesca.ESCALA)
+        if xp is None or xp < self.enc_nivell:
+            self.prox_xp = time.time() + 3.0
+            return False
+        log.info("XP %d >= %d: compro llibre %s", xp, self.enc_nivell, self.enc_tipus)
+        ok = accions.comprar_llibre(hwnd, self.enc_tipus, self.enc_nivell, pesca.ESCALA)
+        xp2 = None
+        if ok:
+            time.sleep(0.4)
+            try:
+                xp2 = accions.nivell_xp(pesca.capturar(hwnd), pesca.ESCALA)
+            except OSError:
+                pass
+        if ok and (xp2 is None or xp2 < xp):
+            self.msg_accio = t("enc_fet", tipus=t("llibre_" + self.enc_tipus), n=self.enc_nivell)
+            self.prox_xp = time.time() + 3.0
+        else:
+            self.msg_accio = t("enc_fallat")
+            self.prox_xp = time.time() + 30.0
+        self.vigia.reinicia()
+        return True
+
     def per_segon(self):
         ara = time.perf_counter()
         while self.recents and ara - self.recents[0] > 1:
@@ -428,6 +500,14 @@ class Clicker:
                 self.menja()
                 proper = time.perf_counter()
                 mirat_joc = 0            # el joc ha passat al davant i al darrere: que la pulsació es posi al dia
+            if self.clicant and self.mantingut and self.shop_actiu and time.time() >= self.prox_shop:
+                self.ven_shop()
+                proper = time.perf_counter()
+                mirat_joc = 0
+            if self.clicant and not self.mantingut and self.enc_actiu and time.time() >= self.prox_xp:
+                if self.mira_xp():
+                    proper = time.perf_counter()
+                    mirat_joc = 0
             if self.clicant and self.mantingut:
                 if not self.premut or ara >= self.reprem:
                     self.mante(ara)
@@ -501,10 +581,16 @@ class Pestanya:
                                                           c.mode, lambda v: self.posa("mode", v)))
         self.fila(f, 6, t("com_clica"), lambda pare: Opcions(
             pare, ((False, t("clics")), (True, t("mantingut"))), c.mantingut, lambda v: self.posa("mantingut", v)))
+        self.l_shop = tk.Label(f, text=t("shop_toggle"), anchor="w", **TEXT)
+        self.o_shop = Opcions(f, ((False, t("no")), (True, t("si"))), c.shop_actiu,
+                              lambda v: self.posa("shop_actiu", v))
+        self.l_enc = tk.Label(f, text=t("enc_toggle"), anchor="w", **TEXT)
+        self.o_enc = Opcions(f, ((False, t("no")), (True, t("si"))), c.enc_actiu,
+                             lambda v: self.posa("enc_actiu", v))
         self.avis = tk.Label(f, anchor="w", justify="left", wraplength=330, **PETIT)
-        self.avis.grid(row=7, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        self.avis.grid(row=8, column=0, columnspan=2, sticky="w", pady=(8, 0))
         baix = tk.Frame(f, bg=FONS)
-        baix.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        baix.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         tk.Button(baix, text=t("ajuda"), width=9, **BOTO,
                   command=lambda: messagebox.showinfo(t("ajuda_titol"), t("ajuda_text"), parent=f)).pack(side="left")
         signa = tk.Label(baix, text="Developed by Vlarac", cursor="hand2",
@@ -513,7 +599,7 @@ class Pestanya:
         signa.bind("<Button-1>", lambda _: webbrowser.open("https://github.com/Vlarac03"))
         self.stop = tk.Button(f, text="⏹ STOP", command=c.atura, relief="flat", fg="#ffffff",
                               font=("Segoe UI", 11, "bold"), pady=4)
-        self.stop.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.stop.grid(row=10, column=0, columnspan=2, sticky="ew", pady=(10, 0))
 
         self.cps = self.fila(aj, 0, t("cps"), lambda pare: tk.Entry(pare, **CAMP))
         self.limit = self.fila(aj, 1, t("limit"), lambda pare: tk.Entry(pare, **CAMP))
@@ -526,7 +612,30 @@ class Pestanya:
                                                                c.on, lambda v: self.posa("on", v)))
         self.l_eina = tk.Label(aj, text=t("casella"), anchor="w", **TEXT)
         self.casella = tk.Entry(aj, **CAMP)
-        for camp in (self.cps, self.limit, self.casella):
+        tk.Frame(aj, bg="#333", height=1).grid(row=9, column=0, columnspan=2, sticky="ew", pady=8)
+        marc_shop = tk.Frame(aj, bg=FONS)
+        self.shop_min = tk.Entry(marc_shop, **{**CAMP, "width": 5})
+        self.shop_max = tk.Entry(marc_shop, **{**CAMP, "width": 5})
+        self.shop_min.pack(side="left")
+        tk.Label(marc_shop, text=t("a"), **TEXT).pack(side="left", padx=4)
+        self.shop_max.pack(side="left")
+        tk.Label(marc_shop, text="min", **TEXT).pack(side="left", padx=(6, 0))
+        tk.Label(aj, text=t("shop_rang"), anchor="w", **TEXT).grid(row=10, column=0, sticky="w", padx=(0, 16), pady=2)
+        marc_shop.grid(row=10, column=1, sticky="e", pady=2)
+        self.fila(aj, 11, t("enc_nivell"), lambda pare: Opcions(
+            pare, [(n, str(n)) for n in accions.NIVELLS_LLIBRE], c.enc_nivell,
+            lambda v: self.posa("enc_nivell", v)))
+        tk.Label(aj, text=t("enc_tipus"), anchor="nw", **TEXT).grid(row=12, column=0, sticky="nw", padx=(0, 16), pady=4)
+        marc_tipus = tk.Frame(aj, bg=FONS)
+        marc_tipus.grid(row=12, column=1, sticky="e", pady=2)
+        self.b_tipus = {}
+        for idx, tip in enumerate(accions.TIPUS_LLIBRE):
+            b = tk.Button(marc_tipus, text=t("llibre_" + tip), command=lambda tp=tip: self.tria_tipus(tp),
+                          padx=6, width=8, bd=0, **BOTO)
+            b.grid(row=idx // 4, column=idx % 4, padx=(0, 2), pady=(0, 2))
+            self.b_tipus[tip] = b
+        self._pinta_tipus()
+        for camp in (self.cps, self.limit, self.casella, self.shop_min, self.shop_max):
             camp.bind("<KeyRelease>", lambda _: self.desa())
             camp.bind("<FocusOut>", lambda _: self.mostra_camps())
         self.mostra_camps()
@@ -540,7 +649,21 @@ class Pestanya:
 
     def posa(self, nom, valor):
         setattr(self.c, nom, valor)
+        if nom == "shop_actiu" and valor and self.c.prox_shop <= 0:
+            self.c.prox_shop = time.time() + random.uniform(self.c.shop_min * 60, self.c.shop_max * 60)
+        elif nom == "enc_actiu" and valor:
+            self.c.prox_xp = time.time() + 1.0
         self.c.desa_config()
+
+    def tria_tipus(self, tipus):
+        self.posa("enc_tipus", tipus)
+        self._pinta_tipus()
+
+    def _pinta_tipus(self):
+        for tip, b in self.b_tipus.items():
+            triat = tip == self.c.enc_tipus
+            b.config(bg="#238636" if triat else "#333", fg="#ffffff" if triat else "#b0b0b0",
+                     activebackground="#2ea043" if triat else "#444")
 
     def desa(self):
         try:
@@ -556,12 +679,20 @@ class Pestanya:
             self.c.fixa = 0 if text in ("", "auto") else min(max(int(text), 0), 9)   # 0 = auto
         except ValueError:
             pass
+        try:
+            a = float(self.shop_min.get().replace(",", "."))
+            b = float(self.shop_max.get().replace(",", "."))
+            if 0.1 <= a <= b <= 120:
+                self.c.shop_min, self.c.shop_max = a, b
+        except ValueError:
+            pass
         self.c.desa_config()
 
     def mostra_camps(self):
         """En sortir del camp, hi deixa el valor que es fa servir de veritat."""
         for camp, valor in ((self.cps, f"{self.c.cps:g}"), (self.limit, str(self.c.limit)),
-                            (self.casella, str(self.c.fixa or "auto"))):
+                            (self.casella, str(self.c.fixa or "auto")),
+                            (self.shop_min, f"{self.c.shop_min:g}"), (self.shop_max, f"{self.c.shop_max:g}")):
             camp.delete(0, "end")
             camp.insert(0, valor)
 
@@ -599,6 +730,14 @@ class Pestanya:
             else:
                 etiqueta.grid_remove()
                 camp.grid_remove()
+        for etiqueta, camp, veure in ((self.l_shop, self.o_shop, c.mantingut),
+                                      (self.l_enc, self.o_enc, not c.mantingut)):
+            if veure:
+                etiqueta.grid(row=7, column=0, sticky="w", padx=(0, 16), pady=2)
+                camp.grid(row=7, column=1, sticky="e", pady=2)
+            else:
+                etiqueta.grid_remove()
+                camp.grid_remove()
         mateix = c.on == "tot" and c.vk == (c.vk_clic if c.boto == "tecla" else CLIC_VK[c.boto])
         k = nom_tecla(c.vk)
         if c.error:
@@ -617,6 +756,8 @@ class Pestanya:
             text = t("vigilant_eina", n=c.vista) + text
         if c.msg_gana and pesca.MENJAR:
             text += "\n" + ("⚠ " if c.msg_gana == c.gana.avis else "") + c.msg_gana
+        if c.msg_accio:
+            text += "\n" + c.msg_accio
         self.avis.config(text=text)
         self.f.after(100, self.pinta)
 

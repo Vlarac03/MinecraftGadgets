@@ -304,6 +304,28 @@ TEXTOS = {
     "r_4": ("Ratolí 4", "Ratón 4", "Mouse 4"),
     "r_5": ("Ratolí 5", "Ratón 5", "Mouse 5"),
     "casella": ("Casella de l'eina", "Casilla de la herramienta", "Tool slot"),
+    "shop_toggle": ("Venda automàtica (/shop)", "Venta automática (/shop)", "Auto sell (/shop)"),
+    "shop_rang": ("Venda /shop (minar)", "Venta /shop (minar)", "Auto sell /shop (mining)"),
+    "shop_fet": ("Venut al /shop.", "Vendido en /shop.", "Sold via /shop."),
+    "shop_fallat": ("No s'ha pogut vendre al /shop (lag o menú tancat).",
+                    "No se pudo vender en /shop (lag o menú cerrado).",
+                    "Could not sell via /shop (lag or menu closed)."),
+    "enc_toggle": ("Comprar llibres XP", "Comprar libros XP", "Auto buy XP books"),
+    "enc_nivell": ("Nivell llibre (pegar)", "Nivel libro (pegar)", "Book level (attacking)"),
+    "enc_tipus": ("Tipus de llibre", "Tipo de libro", "Book type"),
+    "enc_fet": ("Comprat llibre {tipus} (nivell {n}).", "Comprado libro {tipus} (nivel {n}).",
+                "Bought {tipus} book (level {n})."),
+    "enc_fallat": ("No s'ha pogut comprar el llibre (inventari ple o falta taula?).",
+                   "No se pudo comprar el libro (¿inventario lleno o falta mesa?).",
+                   "Could not buy the book (inventory full or missing table?)."),
+    "llibre_pico": ("Pico", "Pico", "Pickaxe"),
+    "llibre_espada": ("Espada", "Espada", "Sword"),
+    "llibre_pala": ("Pala", "Pala", "Shovel"),
+    "llibre_hacha": ("Hacha", "Hacha", "Axe"),
+    "llibre_arco": ("Arco", "Arco", "Bow"),
+    "llibre_azada": ("Azada", "Azada", "Hoe"),
+    "llibre_cana": ("Caña", "Caña", "Rod"),
+    "llibre_armadura": ("Armadura", "Armadura", "Armor"),
 
     "ajuda_text": (
         """Com funciona el Clicker
@@ -321,6 +343,8 @@ TEXTOS = {
 • «Parar abans que l'eina es trenqui» (⚙ Ajustos > General, val per a la pesca i el clicker): mira la barra de durabilitat de l'eina i para quan és ben vermella (~10 % o menys). Al clicker, la casella és «auto» (la que tens a la mà) o un número 1-9. Cal posar l'«Escala de la interfície» del joc a General. Si no pot veure l'eina (joc minimitzat, menú obert, HUD amagada o escala mal posada), també para i diu què fer.
 • ⚙ Ajustos > Avisos (val per a la pesca i el clicker): per a cada cosa que passa, tries per separat si s'atura, si fa un so i si mostra una notificació a l'escriptori (verd = activat). «Si em peguen» (els cors baixen; qualsevol mal compta) també pot fer mitja volta, i et deixa el joc al davant. «Si apareix un jugador» (surt el nom d'algú a la vista; tu, sense nom, no comptes, ni els que ja hi eren en engegar) també pot parar.
 • «Menjar sol» (⚙ Ajustos > General, val per a la pesca i el clicker): quan queden 4 cuixetes o menys, passa a la casella del menjar, menja (~2 s amb el joc al davant) i torna a la casella d'abans.
+• «Venda automàtica (/shop)» (activable a la pestanya en mode Mantingut; rang a ⚙ Ajustos > Clicker): cada X minuts pausa el picat, ven Recursos i Tierra y piedra a /shop, tanca el menú i torna a minar.
+• «Comprar llibres XP» (activable a la pestanya en mode Clics; nivell 30/60/90 i tipus a ⚙ Ajustos > Clicker): quan la barra d'XP arriba al nivell triat, obre /encantamientos, compra un llibre i segueix clicant.
 • STOP l'atura de seguida.
 
 Alguns servidors no permeten els autoclickers: comprova'n les normes.""",
@@ -339,6 +363,8 @@ Alguns servidors no permeten els autoclickers: comprova'n les normes.""",
 • «Parar antes de que la herramienta se rompa» (⚙ Ajustes > General, vale para la pesca y el clicker): mira la barra de durabilidad de la herramienta y para cuando es bien roja (~10 % o menos). En el clicker, la casilla es «auto» (la que tienes en la mano) o un número 1-9. Hay que poner la «Escala de interfaz» del juego en General. Si no puede ver la herramienta (juego minimizado, menú abierto, HUD oculta o escala mal puesta), también para y dice qué hacer.
 • ⚙ Ajustes > Avisos (vale para la pesca y el clicker): para cada cosa que pasa, eliges por separado si se detiene, si hace un sonido y si muestra una notificación en el escritorio (verde = activado). «Si me pegan» (bajan los corazones; cuenta cualquier daño) también puede dar media vuelta, y te deja el juego delante. «Si aparece un jugador» (sale el nombre de alguien a la vista; tú, sin nombre, no cuentas, ni los que ya estaban al activar) también puede parar.
 • «Comer solo» (⚙ Ajustes > General, vale para la pesca y el clicker): cuando quedan 4 muslos o menos, pasa a la casilla de la comida, come (~2 s con el juego delante) y vuelve a la casilla de antes.
+• «Venta automática (/shop)» (activable en la pestaña en modo Mantenido; rango en ⚙ Ajustes > Clicker): cada X minutos pausa el picado, vende Recursos y Tierra y piedra en /shop, cierra el menú y vuelve a minar.
+• «Comprar libros XP» (activable en la pestaña en modo Clics; nivel 30/60/90 y tipo en ⚙ Ajustes > Clicker): cuando la barra de XP llega al nivel elegido, abre /encantamientos, compra un libro y sigue clicando.
 • STOP lo detiene enseguida.
 
 Algunos servidores no permiten los autoclickers: comprueba sus normas.""",
@@ -357,6 +383,8 @@ Algunos servidores no permiten los autoclickers: comprueba sus normas.""",
 • «Stop before the tool breaks» (⚙ Settings > General, for both fishing and the clicker): watches the tool's durability bar and stops when it is deep red (~10 % or less). In the clicker, the slot is «auto» (the one in your hand) or a number 1-9. Set the game's «GUI Scale» in General. If it can't see the tool (game minimised, a menu open, HUD hidden or wrong scale), it also stops and says what to do.
 • ⚙ Settings > Alerts (for both fishing and the clicker): for each thing that happens, choose separately whether it stops, plays a sound and shows a desktop notification (green = on). «If I get hit» (your hearts go down; any damage counts) can also turn 180°, leaving the game in front. «If a player shows up» (someone's name appears in view; you have no name and don't count, nor do those already there when starting) can also stop.
 • «Eat automatically» (⚙ Settings > General, for both fishing and the clicker): at 4 drumsticks or less it switches to the food slot, eats (~2 s with the game in front) and switches back.
+• «Auto sell (/shop)» (toggled on the tab in Held mode; range in ⚙ Settings > Clicker): every X minutes pauses mining, sells Recursos and Tierra y piedra in /shop, closes the menu and resumes mining.
+• «Auto buy XP books» (toggled on the tab in Clicks mode; level 30/60/90 and type in ⚙ Settings > Clicker): when the XP bar reaches the chosen level, opens /encantamientos, buys a book and resumes clicking.
 • STOP stops it at once.
 
 Some servers don't allow autoclickers: check their rules."""),
