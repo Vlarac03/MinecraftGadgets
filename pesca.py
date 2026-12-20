@@ -192,6 +192,25 @@ class Vigia:
         """Després d'un cercle de càmera, un pas o un menú: la vista d'abans ja no val."""
         self.fotos = []
 
+    def foto(self, hwnd):
+        """Miniatura de la finestra ara, o None si no es pot mirar (minimitzada o menú obert)."""
+        if not hwnd or user32.IsIconic(hwnd) or (user32.GetForegroundWindow() == hwnd and cursor_visible()):
+            return None
+        try:
+            return miniatura(capturar(hwnd))
+        except OSError:
+            return None
+
+    def mogut_entre(self, abans, hwnd):
+        """Cert si la vista ha canviat respecte a la miniatura d'abans d'una acció; sempre reinicia la referència."""
+        self.reinicia()
+        if abans is None:
+            return False
+        despres = self.foto(hwnd)
+        if despres is None:
+            return False
+        return canvi(abans, despres) > LLINDAR_MOGUT
+
     def canviat(self, img):
         """(canvi mínim respecte a les fotos de fa 2-5 s, canvi respecte a fa 0,5 s); 0 si no en té."""
         ara, m = time.time(), miniatura(img)
@@ -564,6 +583,48 @@ def buscar_registre():
     return max(candidats, key=os.path.getmtime) if candidats else None
 
 
+PATRONS_SERVIDOR = (
+    "Reloading ResourceManager:",
+    "Connecting to ",
+    "Disconnecting",
+    "Lost connection",
+)
+
+
+class VigiaLog:
+    """Detecta reinicis, canvis de servidor o desconnexions mirant les línies noves del latest.log."""
+
+    def __init__(self, cami=None):
+        self.cami = cami if cami is not None else buscar_registre()
+        try:
+            self.pos = os.path.getsize(self.cami) if self.cami else 0
+        except OSError:
+            self.pos = 0
+
+    def canvi_servidor(self):
+        """Retorna la línia que indica un reinici/canvi/desconnexió, o '' si no n'hi ha cap."""
+        if not self.cami:
+            return ""
+        try:
+            mida = os.path.getsize(self.cami)
+            if mida < self.pos:
+                self.pos = 0
+            if mida == self.pos:
+                return ""
+            with open(self.cami, "rb") as f:
+                f.seek(self.pos)
+                dades = f.read().decode("utf-8", errors="replace")
+                self.pos = f.tell()
+        except OSError:
+            return ""
+        for linia in dades.splitlines():
+            if "[CHAT]" in linia:
+                continue
+            if any(p in linia for p in PATRONS_SERVIDOR):
+                return linia.strip()
+        return ""
+
+
 # cor de la barra de vida (9x9 punts de GUI): la vora negra, igual ple que buit
 VORA_COR = ((2, 0), (3, 0), (5, 0), (6, 0), (1, 1), (4, 1), (7, 1), (0, 2), (8, 2), (0, 3), (8, 3), (0, 4), (8, 4),
             (1, 5), (7, 5), (2, 6), (6, 6), (3, 7), (5, 7), (4, 8))
@@ -873,11 +934,45 @@ def _pescar(hwnd, parar, avisa, guaita):
     avisa(t("pescant"))
     peixos = fallades = 0
     vigia = Vigia()
+    vigia_log = VigiaLog()
     cops = Cops()
     eina_avisada = ""
 
+    def servidor_canviat():
+        esdev = vigia_log.canvi_servidor()
+        if not esdev:
+            return False
+        log.info("Canvi de servidor o desconnexió (%s)", esdev)
+        if MOGUT:
+            treu_eina(hwnd, MOGUT)
+        msg = t("servidor_canviat")
+        avisa(msg)
+        avis("mogut" if any(AVISOS["mogut"].values()) else "parat", msg)
+        return True
+
+    def mogut_despres(abans):
+        if servidor_canviat():
+            return True
+        if (MOGUT or any(AVISOS["mogut"].values())) and vigia.mogut_entre(abans, hwnd):
+            if AVISOS["mogut"]["parar"]:
+                if MOGUT:
+                    treu_eina(hwnd, MOGUT)
+                msg = t("mogut", n=MOGUT) if MOGUT else t("mogut_sense_casella")
+                avisa(msg)
+                avis("mogut", msg)
+                return True
+            msg = t("mogut_avis")
+            avisa(msg)
+            avis("mogut", msg)
+            vigia.reinicia()
+        else:
+            vigia.reinicia()
+        return False
+
     def mogut(img):
-        """Si t'han pegat, apareix un jugador o t'han mogut, fa el que s'ha triat; cert si la pesca s'ha d'aturar."""
+        """Si el servidor canvia, t'han pegat, apareix un jugador o t'han mogut, fa el que s'ha triat; cert si la pesca s'ha d'aturar."""
+        if servidor_canviat():
+            return True
         if any(PEGAT.values()) and cops.pegat(img, hwnd):
             avisa(cop(hwnd))     # sense «parar», la pesca continua
             if PEGAT["parar"]:
@@ -907,27 +1002,35 @@ def _pescar(hwnd, parar, avisa, guaita):
     while not parar.is_set():
         # entre llançaments: si el suro fos a l'aigua, moure la vista semblaria una picada
         if ACTIU["PAS"] and time.time() >= prox_pas and inactiu() >= INACTIU:
+            abans_vista = vigia.foto(hwnd)
             al_davant(hwnd, pas)
             prox_pas = time.time() + random.uniform(*PAS)
-            vigia.reinicia()
             time.sleep(random.uniform(0.3, 0.6))
+            if mogut_despres(abans_vista):
+                return
         if ACTIU["VENDA"] and time.time() >= _venda["prox"]:  # la venda no espera: cada 7-10 min sí o sí
+            abans_vista = vigia.foto(hwnd)
             al_davant(hwnd, lambda: vendre(hwnd))
             _venda["prox"] = time.time() + random.uniform(*VENDA)
-            vigia.reinicia()
             time.sleep(random.uniform(0.5, 1.0))
+            if mogut_despres(abans_vista):
+                return
         if ACTIU["CAMERA"] and time.time() >= prox_camera and inactiu() >= INACTIU:
+            abans_vista = vigia.foto(hwnd)
             al_davant(hwnd, cercle)
             prox_camera = time.time() + random.uniform(*CAMERA)
-            vigia.reinicia()
             time.sleep(random.uniform(0.3, 0.6))
+            if mogut_despres(abans_vista):
+                return
         if gana_.toca() and not user32.IsIconic(hwnd):   # entre llançaments: la canya ja és recollida
+            abans_vista = vigia.foto(hwnd)
             missatge = gana_.fes(hwnd)
             if missatge:
                 avisa(missatge)
             if gana_.avis and AVISOS["menjar"]["parar"]:
                 return
-            vigia.reinicia()
+            if mogut_despres(abans_vista):
+                return
             if parar.is_set():
                 break
         if PROTEGIR or any(AVISOS["eina"].values()):   # abans de cada llançament: la canya ja és recollida

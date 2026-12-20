@@ -111,12 +111,16 @@ class Clicker:
         self.shop_min = 1.5
         self.shop_max = 2.0
         self.prox_shop = 0.0
+        self.shop_fallades = 0
         self.enc_actiu = False
         self.enc_nivell = 30
         self.enc_tipus = "espada"
         self.prox_xp = 0.0
         self.msg_accio = ""
+        self.vigia_log = None
+        self._en_accio = False
         atexit.register(self.deixa)  # que no es quedi el botó premut en tancar l'app
+        threading.Thread(target=self.fil_tecla, daemon=True).start()
         threading.Thread(target=self.fil, daemon=True).start()
 
     def carrega(self):
@@ -170,11 +174,25 @@ class Clicker:
             pass                   # no es pot escriure: els ajustos valen aquesta sessió
 
     def engega(self):
+        if self._en_accio:
+            return
         self.error = ""
         if self.ocupat():
             self.error = t("atura_pesca_abans")
-        elif self.on == "joc" and not self.finestra():
-            self.error = t("sense_joc")
+        elif self.on == "joc":
+            hwnd = self.finestra()
+            if not hwnd or user32.IsIconic(hwnd):
+                self.error = t("minimitzat") if hwnd else t("sense_joc")
+            elif user32.GetForegroundWindow() == hwnd and pesca.cursor_visible():
+                self.error = t("joc_en_menu")
+            else:
+                try:
+                    img = pesca.capturar(hwnd)
+                except OSError:
+                    self.error = t("no_capturo")
+                else:
+                    if not pesca.casella_triada(img, pesca.ESCALA):
+                        self.error = t("joc_en_menu")
         if self.error:
             log.info("Clicker NO engegat: %s", self.error)
             return
@@ -184,6 +202,8 @@ class Clicker:
         self.recents.clear()
         self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
         self.vigia = pesca.Vigia()
+        self.vigia_log = pesca.VigiaLog()
+        self.shop_fallades = 0
         self.cops = pesca.Cops()
         hwnd = self.finestra() if any(pesca.JUGADOR.values()) else None
         self.guaita = pesca.Guaita(hwnd) if hwnd else None
@@ -192,9 +212,12 @@ class Clicker:
         self.eina_avisada = ""
         self.msg_gana = ""
         self.msg_accio = ""
+        ara_t = time.time()
         if self.prox_shop <= 0:
-            self.prox_shop = time.time() + random.uniform(self.shop_min * 60, self.shop_max * 60)
-        self.prox_xp = time.time() + 2.0
+            self.prox_shop = ara_t + random.uniform(self.shop_min * 60, self.shop_max * 60)
+        elif self.prox_shop < ara_t + 3.0:
+            self.prox_shop = ara_t + 3.0
+        self.prox_xp = ara_t + 2.0
         log.info("Clicker ENGEGAT %s", self.per_registre())
         self.clicant = True
 
@@ -266,9 +289,49 @@ class Clicker:
             self.premut = self.prem(True, via)
             self.reprem = ara + 0.5
 
+    def _atura_servidor(self, hwnd, esdev):
+        log.info("Canvi de servidor o desconnexió (%s)", esdev)
+        self.error = t("servidor_canviat")
+        self.atura("canvi de servidor o desconnexió")
+        self.deixa()
+        pesca.avis("mogut" if any(pesca.AVISOS["mogut"].values()) else "parat", self.error)
+        if pesca.MOGUT and hwnd and not user32.IsIconic(hwnd):
+            pesca.treu_eina(hwnd, pesca.MOGUT)
+
+    def _dispara_mogut(self, hwnd):
+        if pesca.AVISOS["mogut"]["parar"]:
+            self.error = t("mogut", n=pesca.MOGUT) if pesca.MOGUT else t("mogut_sense_casella")
+            pesca.avis("mogut", self.error)
+            self.atura("m'han mogut")
+            self.deixa()         # abans de canviar de casella, que no quedi el botó premut
+            if pesca.MOGUT:
+                pesca.treu_eina(hwnd, pesca.MOGUT)
+        else:
+            self.error = t("mogut_avis")
+            pesca.avis("mogut", self.error)
+            self.vigia.reinicia()
+
+    def _comprova_accio(self, hwnd, abans):
+        """Comprova reinici de servidor o canvi de vista després d'una acció; torna True si ha saltat."""
+        if self.vigia_log:
+            esdev = self.vigia_log.canvi_servidor()
+            if esdev:
+                self._atura_servidor(hwnd, esdev)
+                return True
+        if (pesca.MOGUT or any(pesca.AVISOS["mogut"].values())) and self.vigia.mogut_entre(abans, hwnd):
+            self._dispara_mogut(hwnd)
+            return True
+        self.vigia.reinicia()
+        return False
+
     def mira_mogut(self):
-        """Si t'han pegat, apareix un jugador o t'han mogut (teletransport, empenta), fa el que s'ha triat."""
+        """Si el servidor canvia, t'han pegat, apareix un jugador o t'han mogut (teletransport, empenta), fa el que s'ha triat."""
         hwnd = self.finestra()
+        if self.vigia_log:
+            esdev = self.vigia_log.canvi_servidor()
+            if esdev:
+                self._atura_servidor(hwnd, esdev)
+                return
         if not ((pesca.MOGUT or any(pesca.AVISOS["mogut"].values()) or any(pesca.PEGAT.values()) or self.guaita) and hwnd) or user32.IsIconic(hwnd):
             return
         try:
@@ -287,17 +350,7 @@ class Clicker:
                 self.deixa()
             self.error = pesca.jugador()
         elif (pesca.MOGUT or any(pesca.AVISOS["mogut"].values())) and self.vigia.mogut(img, hwnd):
-            if pesca.AVISOS["mogut"]["parar"]:
-                self.error = t("mogut", n=pesca.MOGUT) if pesca.MOGUT else t("mogut_sense_casella")
-                pesca.avis("mogut", self.error)
-                self.atura("m'han mogut")
-                self.deixa()         # abans de canviar de casella, que no quedi el botó premut
-                if pesca.MOGUT:
-                    pesca.treu_eina(hwnd, pesca.MOGUT)
-            else:
-                self.error = t("mogut_avis")
-                pesca.avis("mogut", self.error)
-                self.vigia.reinicia()
+            self._dispara_mogut(hwnd)
 
     def mou_camera(self):
         """Cercle petit amb la càmera (el de Pesca). En segon pla el joc no en fa cas: com la pesca, el porta
@@ -306,13 +359,17 @@ class Clicker:
         if not hwnd:
             return True
         if user32.GetForegroundWindow() == hwnd:
+            abans = self.vigia.foto(hwnd)
             log.info("Cercle de càmera")
             pesca.cercle()
+            self._comprova_accio(hwnd, abans)
             return True
         if pesca.inactiu() < pesca.INACTIU:
             return False
+        abans = self.vigia.foto(hwnd)
         log.info("Cercle de càmera (porta el joc al davant un moment)")
         pesca.al_davant(hwnd, pesca.cercle)
+        self._comprova_accio(hwnd, abans)
         return True
 
     def menja(self):
@@ -329,13 +386,16 @@ class Clicker:
                 self.gana.avis = self.msg_gana = ""
             return
         self.deixa()
+        abans = self.vigia.foto(hwnd)
         missatge = self.gana.fes(hwnd)
         if missatge:
             self.msg_gana = missatge
         if self.gana.avis and pesca.AVISOS["menjar"]["parar"]:
             self.error = self.gana.avis
             self.atura(self.error)
-        self.vigia.reinicia()        # en menjar, la vista no és la d'abans
+            return
+        time.sleep(0.25)
+        self._comprova_accio(hwnd, abans)        # en menjar, la vista no és la d'abans
 
     def ven_shop(self):
         """Pausa el picat, ven Recursos i Tierra y piedra a /shop i reprèn."""
@@ -344,10 +404,30 @@ class Clicker:
             self.prox_shop = time.time() + 30.0
             return
         self.deixa()
-        ok = accions.vendre_shop(hwnd, pesca.ESCALA)
-        self.msg_accio = t("shop_fet") if ok else t("shop_fallat")
-        self.prox_shop = time.time() + (random.uniform(self.shop_min * 60, self.shop_max * 60) if ok else 30.0)
-        self.vigia.reinicia()
+        abans = self.vigia.foto(hwnd)
+        ok = accions.vendre_shop(hwnd, pesca.ESCALA, parar=lambda: not self.clicant)
+        if not self.clicant:
+            return
+        time.sleep(0.25)
+        if self._comprova_accio(hwnd, abans):
+            return
+        if ok:
+            self.shop_fallades = 0
+            self.msg_accio = t("shop_fet")
+            self.prox_shop = time.time() + random.uniform(self.shop_min * 60, self.shop_max * 60)
+        else:
+            self.shop_fallades += 1
+            if self.shop_fallades >= 2:
+                self.error = t("shop_aturat")
+                self.msg_accio = self.error
+                self.atura("2 fallades seguides de /shop")
+                self.deixa()
+                pesca.avis("parat", self.error)
+                if pesca.MOGUT and hwnd and not user32.IsIconic(hwnd):
+                    pesca.treu_eina(hwnd, pesca.MOGUT)
+            else:
+                self.msg_accio = t("shop_fallat")
+                self.prox_shop = time.time() + 30.0
 
     def mira_xp(self):
         """Si el nivell d'XP arriba a enc_nivell, compra el llibre triat a /encantamientos."""
@@ -364,8 +444,15 @@ class Clicker:
         if xp is None or xp < self.enc_nivell:
             self.prox_xp = time.time() + 3.0
             return False
+        abans = self.vigia.foto(hwnd)
         log.info("XP %d >= %d: compro llibre %s", xp, self.enc_nivell, self.enc_tipus)
-        ok = accions.comprar_llibre(hwnd, self.enc_tipus, self.enc_nivell, pesca.ESCALA)
+        ok = accions.comprar_llibre(hwnd, self.enc_tipus, self.enc_nivell, pesca.ESCALA,
+                                    parar=lambda: not self.clicant)
+        if not self.clicant:
+            return True
+        time.sleep(0.25)
+        if self._comprova_accio(hwnd, abans):
+            return True
         xp2 = None
         if ok:
             time.sleep(0.4)
@@ -379,7 +466,6 @@ class Clicker:
         else:
             self.msg_accio = t("enc_fallat")
             self.prox_xp = time.time() + 30.0
-        self.vigia.reinicia()
         return True
 
     def per_segon(self):
@@ -421,16 +507,11 @@ class Clicker:
         if via:
             self.prem(False, via)
 
-    def fil(self):
-        ctypes.windll.winmm.timeBeginPeriod(1)  # sleep() precís de 1 ms (si no, uns 15 ms)
+    def fil_tecla(self):
+        """Vigila la tecla d'activació (o la captura d'una tecla nova) en un fil propi perquè cap acció no la bloquegi."""
         abans = False
-        proper = 0.0
-        mirat_joc = 0.0
         premudes = None
-        mirat = 0.0
         while True:
-            if self.premut and not (self.clicant and self.mantingut):
-                self.deixa()             # abans que res: també mentre es tria una tecla nova
             if self.capta:
                 # la primera tecla que es prem de nou (el clic al botó «canvia» no compta: ja era premuda)
                 ara_premudes = {vk for vk in range(2, 0xFF) if user32.GetAsyncKeyState(vk) & 0x8000}
@@ -458,7 +539,20 @@ class Clicker:
                 else:
                     self.atura("tecla d'activació deixada anar")
                 abans = prem
+            time.sleep(0.005)
+
+    def fil(self):
+        ctypes.windll.winmm.timeBeginPeriod(1)  # sleep() precís de 1 ms (si no, uns 15 ms)
+        abans_clicant = False
+        proper = 0.0
+        mirat_joc = 0.0
+        mirat = 0.0
+        while True:
+            if self.premut and not (self.clicant and self.mantingut):
+                self.deixa()             # abans que res: també mentre es tria una tecla nova
+            if self.clicant and not abans_clicant:
                 proper = time.perf_counter()
+            abans_clicant = self.clicant
             ara = time.perf_counter()
             if self.clicant and (pesca.PROTEGIR or any(pesca.AVISOS["eina"].values())) and ara - mirat >= 0.5:
                 mirat = ara
@@ -490,22 +584,40 @@ class Clicker:
                 self.mira_joc()
                 self.mira_mogut()
             if self.clicant and pesca.ACTIU["CAMERA"] and time.time() >= self.prox_camera:
-                if self.mou_camera():
+                self._en_accio = True
+                try:
+                    fet = self.mou_camera()
+                finally:
+                    self._en_accio = False
+                if fet:
                     self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
                 else:
                     self.prox_camera = time.time() + 5   # estàs fent servir l'ordinador: d'aquí a 5 s
                 self.vigia.reinicia()                    # la vista ha girat i ha tornat: la d'abans no val
                 mirat_joc = 0                            # el joc ha canviat de davant/darrere: que la pulsació es posi al dia
             if self.clicant and self.gana.toca():
-                self.menja()
+                self._en_accio = True
+                try:
+                    self.menja()
+                finally:
+                    self._en_accio = False
                 proper = time.perf_counter()
                 mirat_joc = 0            # el joc ha passat al davant i al darrere: que la pulsació es posi al dia
             if self.clicant and self.mantingut and self.shop_actiu and time.time() >= self.prox_shop:
-                self.ven_shop()
+                self._en_accio = True
+                try:
+                    self.ven_shop()
+                finally:
+                    self._en_accio = False
                 proper = time.perf_counter()
                 mirat_joc = 0
             if self.clicant and not self.mantingut and self.enc_actiu and time.time() >= self.prox_xp:
-                if self.mira_xp():
+                self._en_accio = True
+                try:
+                    fet = self.mira_xp()
+                finally:
+                    self._en_accio = False
+                if fet:
                     proper = time.perf_counter()
                     mirat_joc = 0
             if self.clicant and self.mantingut:

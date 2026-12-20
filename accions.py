@@ -119,15 +119,37 @@ def nivell_xp(img, escala):
     return int("".join(digits))
 
 
-def enviar_ordre(hwnd, ordre):
-    """Obre el xat amb T, escriu l'ordre i prem Enter."""
+def _dormir_cancelable(dormir, segons, parar):
+    if not parar:
+        dormir(segons)
+        return True
+    resta = segons
+    while resta > 0:
+        if parar():
+            return False
+        pas = min(0.05, resta)
+        dormir(pas)
+        resta -= pas
+    return not parar()
+
+
+def enviar_ordre(hwnd, ordre, parar=None):
+    """Obre el xat amb T, escriu l'ordre i prem Enter; retorna False si s'atura abans d'enviar."""
+    if parar and parar():
+        return False
     pesca.tecla(0x54, 0x14, random.uniform(0.05, 0.09))  # T
-    time.sleep(random.uniform(0.32, 0.45))
+    if not _dormir_cancelable(time.sleep, random.uniform(0.32, 0.45), parar):
+        return False
     for c in ordre:
+        if parar and parar():
+            return False
         user32.SendMessageW(hwnd, 0x0102, ord(c), 0)  # WM_CHAR
-        time.sleep(random.uniform(0.02, 0.04))
-    time.sleep(random.uniform(0.12, 0.22))
+        if not _dormir_cancelable(time.sleep, random.uniform(0.02, 0.04), parar):
+            return False
+    if not _dormir_cancelable(time.sleep, random.uniform(0.12, 0.22), parar):
+        return False
     pesca.tecla(0x0D, 0x1C, random.uniform(0.04, 0.07))  # Enter
+    return True
 
 
 def _amb_dpi(fn):
@@ -203,11 +225,13 @@ def _dif_zones(a, b):
     return sum(sum(px) for px in dif.getdata()) / n
 
 
-def espera_canvi(hwnd, abans_zona, escala, timeout=4.0, llindar=18.0, capturar=None):
+def espera_canvi(hwnd, abans_zona, escala, timeout=4.0, llindar=18.0, capturar=None, parar=None):
     """Espera que la zona del menú canviï respecte d'abans_zona; torna la nova zona o None."""
     cap = capturar or pesca.capturar
     fi = time.time() + timeout
     while time.time() < fi:
+        if parar and parar():
+            return None
         try:
             nova = zona_menu(cap(hwnd), escala)
         except OSError:
@@ -241,64 +265,89 @@ def amb_joc_al_davant(hwnd, accio, tancar=None):
             user32.SetCursorPos(cursor.x, cursor.y)
 
 
-def _clicar_i_esperar(hwnd, dx, dy, e, cap, esp, clicar, dormir):
+def _clicar_i_esperar(hwnd, dx, dy, e, cap, esp, clicar, dormir, parar=None):
     """Mou sobre el botó (ja amb tooltip visible), captura, clica i espera el canvi de menú."""
+    if parar and parar():
+        return None
     if clicar is None:
         moure_gui(hwnd, dx, dy, e)
-        dormir(random.uniform(0.12, 0.22))
+        if not _dormir_cancelable(dormir, random.uniform(0.12, 0.22), parar):
+            return None
         abans = zona_menu(cap(hwnd), e)
         clicar_ara()
     else:
         abans = zona_menu(cap(hwnd), e)
         clicar(hwnd, dx, dy, e)
+    if parar and parar():
+        return None
     nova = esp(abans, 4.0, 18.0)
     if nova is not None:
-        dormir(random.uniform(0.24, 0.42))
+        if not _dormir_cancelable(dormir, random.uniform(0.24, 0.42), parar):
+            return None
     return nova
 
 
-def _clicar_punt(hwnd, dx, dy, e, clicar, dormir):
+def _clicar_punt(hwnd, dx, dy, e, clicar, dormir, parar=None):
+    if parar and parar():
+        return False
     if clicar is None:
         moure_gui(hwnd, dx, dy, e)
-        dormir(random.uniform(0.12, 0.22))
+        if not _dormir_cancelable(dormir, random.uniform(0.12, 0.22), parar):
+            return False
         clicar_ara()
     else:
         clicar(hwnd, dx, dy, e)
+    return True
 
 
 def vendre_shop(hwnd, escala=None, *, capturar=None, enviar=None, clicar=None, tancar=None, espera=None,
-                al_davant=None, dormir=time.sleep):
+                al_davant=None, dormir=time.sleep, parar=None):
     """Executa /shop -> Recursos -> Embut -> Volver -> Bloques -> Tierra y piedra -> Embut -> Esc."""
     e = escala or pesca.ESCALA
     cap = capturar or pesca.capturar
-    env = enviar or enviar_ordre
+    env = enviar or (lambda h, o: enviar_ordre(h, o, parar=parar))
     tanca = tancar or tancar_menu
-    esp = espera or (lambda z, tout=4.0, ll=18.0: espera_canvi(hwnd, z, e, timeout=tout, llindar=ll, capturar=cap))
+    esp = espera or (lambda z, tout=4.0, ll=18.0: espera_canvi(hwnd, z, e, timeout=tout, llindar=ll,
+                                                                capturar=cap, parar=parar))
     davant = al_davant or (lambda h, fn: amb_joc_al_davant(h, fn, tancar=tanca))
 
     def flux():
+        if parar and parar():
+            return False
         z0 = zona_menu(cap(hwnd), e)
         env(hwnd, "/shop")
+        if parar and parar():
+            return False
         if esp(z0, 5.0, 20.0) is None:
-            log.info("Shop: no s'ha obert /shop")
+            if not (parar and parar()):
+                log.info("Shop: no s'ha obert /shop")
             return False
-        dormir(random.uniform(0.28, 0.45))
-        if _clicar_i_esperar(hwnd, *SHOP_RECURSOS, e, cap, esp, clicar, dormir) is None:
-            log.info("Shop: no s'ha obert Recursos")
+        if not _dormir_cancelable(dormir, random.uniform(0.28, 0.45), parar):
             return False
-        _clicar_punt(hwnd, *SHOP_EMBUT, e, clicar, dormir)
-        dormir(random.uniform(0.48, 0.72))
-        if _clicar_i_esperar(hwnd, *SHOP_VOLVER, e, cap, esp, clicar, dormir) is None:
-            log.info("Shop: no ha tornat a Categorías")
+        if _clicar_i_esperar(hwnd, *SHOP_RECURSOS, e, cap, esp, clicar, dormir, parar=parar) is None:
+            if not (parar and parar()):
+                log.info("Shop: no s'ha obert Recursos")
             return False
-        if _clicar_i_esperar(hwnd, *SHOP_BLOQUES, e, cap, esp, clicar, dormir) is None:
-            log.info("Shop: no s'ha obert Bloques")
+        if not _clicar_punt(hwnd, *SHOP_EMBUT, e, clicar, dormir, parar=parar):
             return False
-        if _clicar_i_esperar(hwnd, *SHOP_TIERRA, e, cap, esp, clicar, dormir) is None:
-            log.info("Shop: no s'ha obert Tierra y piedra")
+        if not _dormir_cancelable(dormir, random.uniform(0.48, 0.72), parar):
             return False
-        _clicar_punt(hwnd, *SHOP_EMBUT, e, clicar, dormir)
-        dormir(random.uniform(0.48, 0.72))
+        if _clicar_i_esperar(hwnd, *SHOP_VOLVER, e, cap, esp, clicar, dormir, parar=parar) is None:
+            if not (parar and parar()):
+                log.info("Shop: no ha tornat a Categorías")
+            return False
+        if _clicar_i_esperar(hwnd, *SHOP_BLOQUES, e, cap, esp, clicar, dormir, parar=parar) is None:
+            if not (parar and parar()):
+                log.info("Shop: no s'ha obert Bloques")
+            return False
+        if _clicar_i_esperar(hwnd, *SHOP_TIERRA, e, cap, esp, clicar, dormir, parar=parar) is None:
+            if not (parar and parar()):
+                log.info("Shop: no s'ha obert Tierra y piedra")
+            return False
+        if not _clicar_punt(hwnd, *SHOP_EMBUT, e, clicar, dormir, parar=parar):
+            return False
+        if not _dormir_cancelable(dormir, random.uniform(0.48, 0.72), parar):
+            return False
         tanca(hwnd)
         log.info("Shop: venda completada")
         return True
@@ -307,40 +356,54 @@ def vendre_shop(hwnd, escala=None, *, capturar=None, enviar=None, clicar=None, t
 
 
 def comprar_llibre(hwnd, tipus, nivell, escala=None, *, capturar=None, enviar=None, clicar=None, tancar=None,
-                   espera=None, al_davant=None, cursor_vis=None, dormir=time.sleep):
+                   espera=None, al_davant=None, cursor_vis=None, dormir=time.sleep, parar=None):
     """Executa /encantamientos -> tipus -> raresa (30/60/90) -> Comprar -> Confirmar."""
     if tipus not in ENC_TIPUS or nivell not in ENC_NIVELL:
         return False
     e = escala or pesca.ESCALA
     cap = capturar or pesca.capturar
-    env = enviar or enviar_ordre
+    env = enviar or (lambda h, o: enviar_ordre(h, o, parar=parar))
     tanca = tancar or tancar_menu
     cvis = cursor_vis or pesca.cursor_visible
-    esp = espera or (lambda z, tout=4.0, ll=18.0: espera_canvi(hwnd, z, e, timeout=tout, llindar=ll, capturar=cap))
+    esp = espera or (lambda z, tout=4.0, ll=18.0: espera_canvi(hwnd, z, e, timeout=tout, llindar=ll,
+                                                                capturar=cap, parar=parar))
     davant = al_davant or (lambda h, fn: amb_joc_al_davant(h, fn, tancar=tanca))
 
     def flux():
+        if parar and parar():
+            return False
         z0 = zona_menu(cap(hwnd), e)
         env(hwnd, "/encantamientos")
+        if parar and parar():
+            return False
         if esp(z0, 5.0, 20.0) is None:
-            log.info("Encantamientos: no s'ha obert el menú")
+            if not (parar and parar()):
+                log.info("Encantamientos: no s'ha obert el menú")
             return False
-        dormir(random.uniform(0.28, 0.45))
-        if _clicar_i_esperar(hwnd, *ENC_TIPUS[tipus], e, cap, esp, clicar, dormir) is None:
-            log.info("Encantamientos: no s'ha obert %s", tipus)
+        if not _dormir_cancelable(dormir, random.uniform(0.28, 0.45), parar):
             return False
-        if _clicar_i_esperar(hwnd, *ENC_NIVELL[nivell], e, cap, esp, clicar, dormir) is None:
-            log.info("Encantamientos: raresa %s bloquejada o no respon", nivell)
+        if _clicar_i_esperar(hwnd, *ENC_TIPUS[tipus], e, cap, esp, clicar, dormir, parar=parar) is None:
+            if not (parar and parar()):
+                log.info("Encantamientos: no s'ha obert %s", tipus)
             return False
-        if _clicar_i_esperar(hwnd, *ENC_COMPRAR, e, cap, esp, clicar, dormir) is None:
-            log.info("Encantamientos: no s'ha obert Confirmar")
+        if _clicar_i_esperar(hwnd, *ENC_NIVELL[nivell], e, cap, esp, clicar, dormir, parar=parar) is None:
+            if not (parar and parar()):
+                log.info("Encantamientos: raresa %s bloquejada o no respon", nivell)
             return False
-        _clicar_punt(hwnd, *ENC_CONFIRMAR, e, clicar, dormir)
+        if _clicar_i_esperar(hwnd, *ENC_COMPRAR, e, cap, esp, clicar, dormir, parar=parar) is None:
+            if not (parar and parar()):
+                log.info("Encantamientos: no s'ha obert Confirmar")
+            return False
+        if not _clicar_punt(hwnd, *ENC_CONFIRMAR, e, clicar, dormir, parar=parar):
+            return False
         fi = time.time() + 2.5
         while time.time() < fi:
-            if not cvis():
+            if (parar and parar()) or not cvis():
                 break
-            dormir(0.08)
+            if not _dormir_cancelable(dormir, 0.08, parar):
+                break
+        if parar and parar():
+            return False
         tanca(hwnd)
         log.info("Encantamientos: llibre comprat (%s, %d)", tipus, nivell)
         return True
