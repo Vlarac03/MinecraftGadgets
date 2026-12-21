@@ -301,12 +301,13 @@ def _clicar_punt(hwnd, dx, dy, e, clicar, dormir, parar=None):
 
 
 def vendre_shop(hwnd, escala=None, *, capturar=None, enviar=None, clicar=None, tancar=None, espera=None,
-                al_davant=None, dormir=time.sleep, parar=None):
+                al_davant=None, cursor_vis=None, dormir=time.sleep, parar=None):
     """Executa /shop -> Recursos -> Embut -> Volver -> Bloques -> Tierra y piedra -> Embut -> Esc."""
     e = escala or pesca.ESCALA
     cap = capturar or pesca.capturar
     env = enviar or (lambda h, o: enviar_ordre(h, o, parar=parar))
     tanca = tancar or tancar_menu
+    cvis = cursor_vis or (pesca.cursor_visible if clicar is None else (lambda: True))
     esp = espera or (lambda z, tout=4.0, ll=18.0: espera_canvi(hwnd, z, e, timeout=tout, llindar=ll,
                                                                 capturar=cap, parar=parar))
     davant = al_davant or (lambda h, fn: amb_joc_al_davant(h, fn, tancar=tanca))
@@ -318,15 +319,27 @@ def vendre_shop(hwnd, escala=None, *, capturar=None, enviar=None, clicar=None, t
         env(hwnd, "/shop")
         if parar and parar():
             return False
-        if esp(z0, 5.0, 20.0) is None:
-            if not (parar and parar()):
-                log.info("Shop: no s'ha obert /shop")
-            return False
+        if esp(z0, 3.0, 20.0) is None or not cvis():
+            if parar and parar():
+                return False
+            log.info("Shop: reintento obrir /shop")
+            env(hwnd, "/shop")
+            if parar and parar():
+                return False
+            if esp(z0, 4.0, 20.0) is None or not cvis():
+                if not (parar and parar()):
+                    log.info("Shop: no s'ha obert /shop")
+                return False
         if not _dormir_cancelable(dormir, random.uniform(0.28, 0.45), parar):
             return False
         if _clicar_i_esperar(hwnd, *SHOP_RECURSOS, e, cap, esp, clicar, dormir, parar=parar) is None:
             if not (parar and parar()):
                 log.info("Shop: no s'ha obert Recursos")
+            return False
+        if not cvis():
+            log.info("Shop: menú tancat abans de vendre")
+            return False
+        if not _dormir_cancelable(dormir, random.uniform(0.15, 0.25), parar):
             return False
         if not _clicar_punt(hwnd, *SHOP_EMBUT, e, clicar, dormir, parar=parar):
             return False
@@ -343,6 +356,11 @@ def vendre_shop(hwnd, escala=None, *, capturar=None, enviar=None, clicar=None, t
         if _clicar_i_esperar(hwnd, *SHOP_TIERRA, e, cap, esp, clicar, dormir, parar=parar) is None:
             if not (parar and parar()):
                 log.info("Shop: no s'ha obert Tierra y piedra")
+            return False
+        if not cvis():
+            log.info("Shop: menú tancat abans de vendre")
+            return False
+        if not _dormir_cancelable(dormir, random.uniform(0.15, 0.25), parar):
             return False
         if not _clicar_punt(hwnd, *SHOP_EMBUT, e, clicar, dormir, parar=parar):
             return False
