@@ -46,6 +46,7 @@ TEXTOS = {
     "per_hora": ("{d} / hora", "{d} / hora", "{d} / hour"),
     "minut": ("Diners/minut", "Dinero/minuto", "Money/minute"),
     "peix": ("Diners/peix", "Dinero/pez", "Money/fish"),
+    "per_venda": ("Diners/venda", "Dinero/venta", "Money/sale"),
     "total": ("Total venut", "Total vendido", "Total sold"),
     "peixos": ("Peixos pescats / venuts", "Peces pescados / vendidos", "Fish caught / sold"),
     "ultima": ("Última venda", "Última venta", "Last sale"),
@@ -319,6 +320,13 @@ TEXTOS = {
     "shop_fallat": ("No s'ha pogut vendre al /shop (lag o menú tancat).",
                     "No se pudo vender en /shop (lag o menú cerrado).",
                     "Could not sell via /shop (lag or menu closed)."),
+    "vert_toggle": ("Moviment vertical", "Movimiento vertical", "Vertical sweep"),
+    "vert_graus": ("Recorregut vertical (minar)", "Recorrido vertical (minar)", "Vertical range (mining)"),
+    "vert_vel": ("Velocitat vertical", "Velocidad vertical", "Vertical speed"),
+    "cicles_s": ("cicles/s", "ciclos/s", "cycles/s"),
+    "vert_lenta": ("Ronda lenta (cada / dura)", "Ronda lenta (cada / dura)", "Slow pass (every / len)"),
+    "tecla_shop": ("Tecla vendre (/shop)", "Tecla vender (/shop)", "Sell hotkey (/shop)"),
+    "vendre_ara": ("💰 Vendre ara (/shop) ({k})", "💰 Vender ahora (/shop) ({k})", "💰 Sell now (/shop) ({k})"),
     "enc_toggle": ("Comprar llibres XP", "Comprar libros XP", "Auto buy XP books"),
     "enc_nivell": ("Nivell llibre (pegar)", "Nivel libro (pegar)", "Book level (attacking)"),
     "enc_tipus": ("Tipus de llibre", "Tipo de libro", "Book type"),
@@ -353,6 +361,8 @@ TEXTOS = {
 • ⚙ Ajustos > Avisos (val per a la pesca i el clicker): per a cada cosa que passa, tries per separat si s'atura, si fa un so i si mostra una notificació a l'escriptori (verd = activat). «Si em peguen» (els cors baixen; qualsevol mal compta) també pot fer mitja volta, i et deixa el joc al davant. «Si apareix un jugador» (surt el nom d'algú a la vista; tu, sense nom, no comptes, ni els que ja hi eren en engegar) també pot parar.
 • «Menjar sol» (⚙ Ajustos > General, val per a la pesca i el clicker): quan queden 4 cuixetes o menys, passa a la casella del menjar, menja (~2 s amb el joc al davant) i torna a la casella d'abans.
 • «Venda automàtica (/shop)» (activable a la pestanya en mode Mantingut; rang a ⚙ Ajustos > Clicker): cada X minuts pausa el picat, ven Recursos i Tierra y piedra a /shop, tanca el menú i torna a minar.
+• «Moviment vertical» (activable a la pestanya en mode Mantingut; recorregut, velocitat i ronda lenta a ⚙ Ajustos > Clicker): puja i baixa la càmera mentre mines amb Minecraft al davant, es pausa en altres finestres i torna al centre en aturar. Cada X segons (0 = mai) i després de cada /shop fa una passada lenta per trencar els blocs que no s'instaminen.
+• Botó «Vendre ara (/shop)»: fa la venda encara que no estiguis minant (tecla global per defecte «/» del teclat numèric, canviable a ⚙ Ajustos > Clicker); torna-la a prémer per cancel·lar.
 • «Comprar llibres XP» (activable a la pestanya en mode Clics; nivell 30/60/90 i tipus a ⚙ Ajustos > Clicker): quan la barra d'XP arriba al nivell triat, obre /encantamientos, compra un llibre i segueix clicant.
 • STOP l'atura de seguida.
 
@@ -373,6 +383,8 @@ Alguns servidors no permeten els autoclickers: comprova'n les normes.""",
 • ⚙ Ajustes > Avisos (vale para la pesca y el clicker): para cada cosa que pasa, eliges por separado si se detiene, si hace un sonido y si muestra una notificación en el escritorio (verde = activado). «Si me pegan» (bajan los corazones; cuenta cualquier daño) también puede dar media vuelta, y te deja el juego delante. «Si aparece un jugador» (sale el nombre de alguien a la vista; tú, sin nombre, no cuentas, ni los que ya estaban al activar) también puede parar.
 • «Comer solo» (⚙ Ajustes > General, vale para la pesca y el clicker): cuando quedan 4 muslos o menos, pasa a la casilla de la comida, come (~2 s con el juego delante) y vuelve a la casilla de antes.
 • «Venta automática (/shop)» (activable en la pestaña en modo Mantenido; rango en ⚙ Ajustes > Clicker): cada X minutos pausa el picado, vende Recursos y Tierra y piedra en /shop, cierra el menú y vuelve a minar.
+• «Movimiento vertical» (activable en la pestaña en modo Mantenido; recorrido, velocidad y ronda lenta en ⚙ Ajustes > Clicker): sube y baja la cámara mientras minas con Minecraft delante, se pausa en otras ventanas y vuelve al centro al detener. Cada X segundos (0 = nunca) y tras cada /shop hace una pasada lenta para romper los bloques que no se instaminan.
+• Botón «Vender ahora (/shop)»: ejecuta la venta aunque no estés minando (tecla global por defecto «/» del teclado numérico, cambiable en ⚙ Ajustes > Clicker); vuelve a pulsarla para cancelar.
 • «Comprar libros XP» (activable en la pestaña en modo Clics; nivel 30/60/90 y tipo en ⚙ Ajustes > Clicker): cuando la barra de XP llega al nivel elegido, abre /encantamientos, compra un libro y sigue clicando.
 • STOP lo detiene enseguida.
 
@@ -393,6 +405,8 @@ Algunos servidores no permiten los autoclickers: comprueba sus normas.""",
 • ⚙ Settings > Alerts (for both fishing and the clicker): for each thing that happens, choose separately whether it stops, plays a sound and shows a desktop notification (green = on). «If I get hit» (your hearts go down; any damage counts) can also turn 180°, leaving the game in front. «If a player shows up» (someone's name appears in view; you have no name and don't count, nor do those already there when starting) can also stop.
 • «Eat automatically» (⚙ Settings > General, for both fishing and the clicker): at 4 drumsticks or less it switches to the food slot, eats (~2 s with the game in front) and switches back.
 • «Auto sell (/shop)» (toggled on the tab in Held mode; range in ⚙ Settings > Clicker): every X minutes pauses mining, sells Recursos and Tierra y piedra in /shop, closes the menu and resumes mining.
+• «Vertical sweep» (toggled on the tab in Held mode; range, speed and slow pass in ⚙ Settings > Clicker): moves the camera up and down while mining with Minecraft in front, pauses in other windows and returns to center when stopped. Every X seconds (0 = off) and after each /shop it runs a slow pass to break non-instamine blocks.
+• «Sell now (/shop)» button: runs the sell macro even when not mining (global hotkey defaults to numpad «/», changeable in ⚙ Settings > Clicker); press again to cancel.
 • «Auto buy XP books» (toggled on the tab in Clicks mode; level 30/60/90 and type in ⚙ Settings > Clicker): when the XP bar reaches the chosen level, opens /encantamientos, buys a book and resumes clicking.
 • STOP stops it at once.
 

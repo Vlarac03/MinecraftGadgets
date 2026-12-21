@@ -34,8 +34,10 @@ CLIC_VK = {"esquerre": 0x01, "mig": 0x04, "dret": 0x02}
 
 # els ajustos de Pesca i del Clicker es desen junts (el Clicker, sota la clau «CLICKER»)
 CONFIG = os.path.join(CARPETA, "config.json")
-DESABLES = ("vk", "mode", "boto", "vk_clic", "cps", "limit", "on", "fixa", "mantingut",
-            "shop_actiu", "shop_min", "shop_max", "enc_actiu", "enc_nivell", "enc_tipus")
+DESABLES = ("vk", "mode", "boto", "vk_clic", "vk_shop", "cps", "limit", "on", "fixa", "mantingut",
+            "shop_actiu", "shop_min", "shop_max", "enc_actiu", "enc_nivell", "enc_tipus",
+            "vertical_actiu", "vertical_graus", "vertical_vel",
+            "vertical_lenta_cada", "vertical_lenta_dur")
 
 
 def llegeix_config():
@@ -53,6 +55,7 @@ def escriu_config(dades):
 
 
 REFER = 60  # s: en Toggle amb «Mantingut», cada quant es deixa anar i es torna a prémer
+RONDA_LENTA = 4.0  # s: durada d'un cicle vertical lent després de cada /shop
 
 RATOLI = {0x01: "r_esq", 0x02: "r_dret", 0x04: "r_mig", 0x05: "r_4", 0x06: "r_5"}   # claus de textos.py
 
@@ -73,6 +76,7 @@ class Clicker:
 
     def __init__(self):
         self.vk = 0x36             # tecla d'activació: 6
+        self.vk_shop = 0x6F        # macro /shop: '/' del teclat numèric (VK_DIVIDE)
         self.mode = "mantenir"     # o "commutar"
         self.boto = "esquerre"     # o "mig", "dret", "tecla"
         self.vk_clic = 0x45        # la tecla que es prem si boto == "tecla" (E)
@@ -115,12 +119,29 @@ class Clicker:
         self.enc_actiu = False
         self.enc_nivell = 30
         self.enc_tipus = "espada"
+        self.vertical_actiu = False
+        self.vertical_graus = 60.0
+        self.vertical_vel = 2.0
+        self.vertical_lenta_cada = 12.0
+        self.vertical_lenta_dur = 3.0
+        self._prox_lenta = 0.0
+        self._en_lenta = False
+        self._px_grau = 10.0
+        self._vert_fase = 0.0
+        self._vert_y = 0
+        self._vert_t = 0.0
+        self._vert_actiu_ara = False
+        self._vert_lock = threading.Lock()
         self.prox_xp = 0.0
         self.msg_accio = ""
         self.vigia_log = None
         self._en_accio = False
+        self._peticio_shop = False
+        self._macro_actiu = False
+        self._macro_parar = threading.Event()
         atexit.register(self.deixa)  # que no es quedi el botó premut en tancar l'app
         threading.Thread(target=self.fil_tecla, daemon=True).start()
+        threading.Thread(target=self.fil_vertical, daemon=True).start()
         threading.Thread(target=self.fil, daemon=True).start()
 
     def carrega(self):
@@ -133,7 +154,7 @@ class Clicker:
                                 ("on", ("tot", "joc"))):
                 if d.get(nom) in valors:
                     setattr(self, nom, d[nom])
-            for nom in ("vk", "vk_clic"):
+            for nom in ("vk", "vk_clic", "vk_shop"):
                 if isinstance(d.get(nom), int) and 2 <= d[nom] < 0xFF:
                     setattr(self, nom, d[nom])
             if isinstance(d.get("mantingut"), bool):
@@ -156,6 +177,24 @@ class Clicker:
                 self.enc_nivell = d["enc_nivell"]
             if d.get("enc_tipus") in accions.TIPUS_LLIBRE:
                 self.enc_tipus = d["enc_tipus"]
+            if isinstance(d.get("vertical_actiu"), bool):
+                self.vertical_actiu = d["vertical_actiu"]
+            if isinstance(d.get("vertical_graus"), (int, float)):
+                g = float(d["vertical_graus"])
+                if 5 <= g <= 180:
+                    self.vertical_graus = g
+            if isinstance(d.get("vertical_vel"), (int, float)):
+                v = float(d["vertical_vel"])
+                if 0.1 <= v <= 20.0:
+                    self.vertical_vel = v
+            if isinstance(d.get("vertical_lenta_cada"), (int, float)):
+                lc = float(d["vertical_lenta_cada"])
+                if lc == 0 or 3 <= lc <= 300:
+                    self.vertical_lenta_cada = lc
+            if isinstance(d.get("vertical_lenta_dur"), (int, float)):
+                ld = float(d["vertical_lenta_dur"])
+                if 1.0 <= ld <= 15.0:
+                    self.vertical_lenta_dur = ld
         except (TypeError, ValueError):
             pass
 
@@ -218,6 +257,15 @@ class Clicker:
         elif self.prox_shop < ara_t + 3.0:
             self.prox_shop = ara_t + 3.0
         self.prox_xp = ara_t + 2.0
+        with self._vert_lock:
+            self._px_grau = pesca.mitja_volta() / 180.0
+            self._vert_fase = 0.0
+            self._vert_y = 0
+            self._vert_t = 0.0
+            self._vert_actiu_ara = False
+            self._en_lenta = False
+            self._prox_lenta = (time.perf_counter() + self.vertical_lenta_cada
+                                if self.vertical_lenta_cada > 0 else 0.0)
         log.info("Clicker ENGEGAT %s", self.per_registre())
         self.clicant = True
 
@@ -318,9 +366,10 @@ class Clicker:
             if esdev:
                 self._atura_servidor(hwnd, esdev)
                 return True
-        if (pesca.MOGUT or any(pesca.AVISOS["mogut"].values())) and self.vigia.mogut_entre(abans, hwnd):
-            self._dispara_mogut(hwnd)
-            return True
+        if (pesca.MOGUT or any(pesca.AVISOS["mogut"].values())) and not (self.mantingut and self.vertical_actiu):
+            if self.vigia.mogut_entre(abans, hwnd):
+                self._dispara_mogut(hwnd)
+                return True
         self.vigia.reinicia()
         return False
 
@@ -349,16 +398,22 @@ class Clicker:
                 self.atura("jugador a la vista")
                 self.deixa()
             self.error = pesca.jugador()
-        elif (pesca.MOGUT or any(pesca.AVISOS["mogut"].values())) and self.vigia.mogut(img, hwnd):
-            self._dispara_mogut(hwnd)
+        elif pesca.MOGUT or any(pesca.AVISOS["mogut"].values()):
+            if self.mantingut and self.vertical_actiu and self._vert_actiu_ara:
+                self.vigia.reinicia()
+            elif self.vigia.mogut(img, hwnd):
+                self._dispara_mogut(hwnd)
 
     def mou_camera(self):
         """Cercle petit amb la càmera (el de Pesca). En segon pla el joc no en fa cas: com la pesca, el porta
         al davant un moment, però només si fa INACTIU s que no toques res. False = ho ha de tornar a provar."""
+        if self.mantingut and self.vertical_actiu and self._vert_actiu_ara:
+            return True
         hwnd = self.finestra()
         if not hwnd:
             return True
         if user32.GetForegroundWindow() == hwnd:
+            self._centra_vertical(hwnd)
             abans = self.vigia.foto(hwnd)
             log.info("Cercle de càmera")
             pesca.cercle()
@@ -366,6 +421,7 @@ class Clicker:
             return True
         if pesca.inactiu() < pesca.INACTIU:
             return False
+        self._centra_vertical(hwnd)
         abans = self.vigia.foto(hwnd)
         log.info("Cercle de càmera (porta el joc al davant un moment)")
         pesca.al_davant(hwnd, pesca.cercle)
@@ -414,6 +470,12 @@ class Clicker:
         if ok:
             self.shop_fallades = 0
             self.msg_accio = t("shop_fet")
+            if self.mantingut and self.vertical_actiu and self.clicant:
+                self._ronda_lenta(hwnd, durada=self.vertical_lenta_dur)
+                with self._vert_lock:
+                    self._en_lenta = False
+                    self._prox_lenta = (time.perf_counter() + self.vertical_lenta_cada
+                                        if self.vertical_lenta_cada > 0 else 0.0)
             self.prox_shop = time.time() + random.uniform(self.shop_min * 60, self.shop_max * 60)
         else:
             self.shop_fallades += 1
@@ -428,6 +490,47 @@ class Clicker:
             else:
                 self.msg_accio = t("shop_fallat")
                 self.prox_shop = time.time() + 30.0
+
+    def demana_shop(self):
+        """Executa o cancel·la la macro independent de /shop (funciona encara que no estiguis minant)."""
+        if self._macro_actiu:
+            self._macro_parar.set()
+            return
+        if self._en_accio:
+            return
+        if self.ocupat():
+            self.error = t("atura_pesca_abans")
+            return
+        self.error = ""
+        self._peticio_shop = True
+
+    def _executa_macro_shop(self):
+        hwnd = self.finestra()
+        if not hwnd or user32.IsIconic(hwnd):
+            self.error = t("minimitzat") if hwnd else t("sense_joc")
+            return
+        era_clicant = self.clicant
+        if era_clicant:
+            self.deixa()
+        abans = self.vigia.foto(hwnd) if (era_clicant and hasattr(self, "vigia")) else None
+        log.info("Macro /shop engegada")
+        ok = accions.vendre_shop(hwnd, pesca.ESCALA,
+                                 parar=lambda: self._macro_parar.is_set() or (era_clicant and not self.clicant))
+        if self._macro_parar.is_set():
+            log.info("Macro /shop cancel·lada")
+            return
+        if era_clicant and not self.clicant:
+            return
+        if era_clicant:
+            time.sleep(0.25)
+            if self._comprova_accio(hwnd, abans):
+                return
+        if ok:
+            self.msg_accio = t("shop_fet")
+            if era_clicant and self.shop_actiu:
+                self.prox_shop = time.time() + random.uniform(self.shop_min * 60, self.shop_max * 60)
+        else:
+            self.msg_accio = t("shop_fallat")
 
     def mira_xp(self):
         """Si el nivell d'XP arriba a enc_nivell, compra el llibre triat a /encantamientos."""
@@ -501,8 +604,116 @@ class Clicker:
         time.sleep(durada)
         self.prem(False, via)
 
+    def _pas_vertical(self, ara):
+        """Oscil·la la càmera amunt i avall a velocitat constant (ona triangular) amb el joc al davant."""
+        with self._vert_lock:
+            if not (self.clicant and self.mantingut and self.vertical_actiu and not self._en_accio):
+                self._vert_t = 0.0
+                self._vert_actiu_ara = False
+                return
+            hwnd = self.finestra()
+            if not hwnd or user32.GetForegroundWindow() != hwnd or pesca.cursor_visible():
+                self._vert_t = 0.0
+                self._vert_actiu_ara = False
+                return
+            self._vert_actiu_ara = True
+            if self._vert_t == 0.0:
+                self._vert_t = ara
+                return
+            dt = ara - self._vert_t
+            if dt < 0.004:
+                return
+            self._vert_t = ara
+            if not self._en_lenta and self.vertical_lenta_cada > 0 and self._prox_lenta == 0.0:
+                self._prox_lenta = ara + self.vertical_lenta_cada
+            vel = (1.0 / self.vertical_lenta_dur) if self._en_lenta else self.vertical_vel
+            nova_fase = self._vert_fase + vel * dt
+            if nova_fase >= 1.0:
+                nova_fase %= 1.0
+                if self._en_lenta:
+                    self._en_lenta = False
+                    self._prox_lenta = (ara + self.vertical_lenta_cada
+                                        if self.vertical_lenta_cada > 0 else 0.0)
+                elif self.vertical_lenta_cada > 0 and self._prox_lenta and ara >= self._prox_lenta:
+                    self._en_lenta = True
+            self._vert_fase = nova_fase
+            f = self._vert_fase
+            if f < 0.25:
+                ona = 4.0 * f
+            elif f < 0.75:
+                ona = 2.0 - 4.0 * f
+            else:
+                ona = 4.0 * f - 4.0
+            amp_px = (self.vertical_graus / 2.0) * self._px_grau
+            objectiu = round(amp_px * ona)
+            dy = objectiu - self._vert_y
+            if dy:
+                user32.mouse_event(0x0001, 0, dy, 0, 0)
+                self._vert_y = objectiu
+
+    def _centra_vertical(self, hwnd=None):
+        """Torna la càmera vertical al punt d'inici si el joc és al davant."""
+        centrat = False
+        with self._vert_lock:
+            if self._vert_y:
+                hwnd = hwnd or self.finestra()
+                if hwnd and user32.GetForegroundWindow() == hwnd and not pesca.cursor_visible():
+                    user32.mouse_event(0x0001, 0, -self._vert_y, 0, 0)
+                    centrat = True
+            self._vert_y = 0
+            self._vert_fase = 0.0
+            self._vert_t = 0.0
+            self._vert_actiu_ara = False
+            self._en_lenta = False
+        if centrat:
+            time.sleep(0.08)
+
+    def _ronda_lenta(self, hwnd, durada=RONDA_LENTA):
+        """Fa 1 cicle vertical lent mantenint el clic per trencar blocs propers que no s'instaminen."""
+        if not hwnd or user32.GetForegroundWindow() != hwnd or pesca.cursor_visible():
+            return
+        log.info("Ronda lenta vertical (%.1f s)", durada)
+        self.mante(time.perf_counter())
+        amp_px = (self.vertical_graus / 2.0) * self._px_grau
+        y_actual = 0
+        t0 = time.perf_counter()
+        try:
+            while self.clicant:
+                if user32.GetForegroundWindow() != hwnd or pesca.cursor_visible():
+                    break
+                f = (time.perf_counter() - t0) / durada
+                if f >= 1.0:
+                    break
+                if f < 0.25:
+                    ona = 4.0 * f
+                elif f < 0.75:
+                    ona = 2.0 - 4.0 * f
+                else:
+                    ona = 4.0 * f - 4.0
+                objectiu = round(amp_px * ona)
+                dy = objectiu - y_actual
+                if dy:
+                    user32.mouse_event(0x0001, 0, dy, 0, 0)
+                    y_actual = objectiu
+                time.sleep(0.005)
+        finally:
+            if y_actual and user32.GetForegroundWindow() == hwnd and not pesca.cursor_visible():
+                user32.mouse_event(0x0001, 0, -y_actual, 0, 0)
+
+    def fil_vertical(self):
+        """Fil propi per al moviment vertical: les captures de pantalla de fil() no el frenen."""
+        while True:
+            if self.clicant and self.mantingut and self.vertical_actiu and not self._en_accio:
+                self._pas_vertical(time.perf_counter())
+                time.sleep(0.005)
+            else:
+                self._vert_actiu_ara = False
+                self._vert_t = 0.0
+                time.sleep(0.02)
+
     def deixa(self):
         """Puja el botó que s'estava mantenint (si n'hi ha cap)."""
+        self._centra_vertical()
         via, self.premut = self.premut, None
         if via:
             self.prem(False, via)
@@ -510,6 +721,7 @@ class Clicker:
     def fil_tecla(self):
         """Vigila la tecla d'activació (o la captura d'una tecla nova) en un fil propi perquè cap acció no la bloquegi."""
         abans = False
+        abans_shop = False
         premudes = None
         while True:
             if self.capta:
@@ -524,6 +736,7 @@ class Clicker:
                     capta, self.capta = self.capta, None
                     capta(None if noves[0] == 0x1B else noves[0])  # Esc cancel·la
                     abans = True          # la tecla nova encara és premuda: que no engegui en deixar-la
+                    abans_shop = True
                 time.sleep(0.005)
                 continue
             premudes = None
@@ -539,6 +752,10 @@ class Clicker:
                 else:
                     self.atura("tecla d'activació deixada anar")
                 abans = prem
+            prem_shop = self.vigila and self.vk_shop != self.vk and bool(user32.GetAsyncKeyState(self.vk_shop) & 0x8000)
+            if prem_shop and not abans_shop:
+                self.demana_shop()
+            abans_shop = prem_shop
             time.sleep(0.005)
 
     def fil(self):
@@ -550,6 +767,20 @@ class Clicker:
         while True:
             if self.premut and not (self.clicant and self.mantingut):
                 self.deixa()             # abans que res: també mentre es tria una tecla nova
+            if self._vert_y and not (self.clicant and self.mantingut and self.vertical_actiu):
+                self._centra_vertical()
+            if self._peticio_shop:
+                self._peticio_shop = False
+                self._en_accio = True
+                self._macro_actiu = True
+                self._macro_parar.clear()
+                try:
+                    self._executa_macro_shop()
+                finally:
+                    self._macro_actiu = False
+                    self._en_accio = False
+                proper = time.perf_counter()
+                mirat_joc = 0
             if self.clicant and not abans_clicant:
                 proper = time.perf_counter()
             abans_clicant = self.clicant
@@ -584,17 +815,20 @@ class Clicker:
                 self.mira_joc()
                 self.mira_mogut()
             if self.clicant and pesca.ACTIU["CAMERA"] and time.time() >= self.prox_camera:
-                self._en_accio = True
-                try:
-                    fet = self.mou_camera()
-                finally:
-                    self._en_accio = False
-                if fet:
+                if self.mantingut and self.vertical_actiu and self._vert_actiu_ara:
                     self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
                 else:
-                    self.prox_camera = time.time() + 5   # estàs fent servir l'ordinador: d'aquí a 5 s
-                self.vigia.reinicia()                    # la vista ha girat i ha tornat: la d'abans no val
-                mirat_joc = 0                            # el joc ha canviat de davant/darrere: que la pulsació es posi al dia
+                    self._en_accio = True
+                    try:
+                        fet = self.mou_camera()
+                    finally:
+                        self._en_accio = False
+                    if fet:
+                        self.prox_camera = time.time() + random.uniform(*pesca.CAMERA)
+                    else:
+                        self.prox_camera = time.time() + 5   # estàs fent servir l'ordinador: d'aquí a 5 s
+                    self.vigia.reinicia()                    # la vista ha girat i ha tornat: la d'abans no val
+                    mirat_joc = 0                            # el joc ha canviat de davant/darrere: que la pulsació es posi al dia
             if self.clicant and self.gana.toca():
                 self._en_accio = True
                 try:
@@ -673,9 +907,11 @@ class Pestanya:
     """La pestanya «Clicker» de Minecraft Gadgets (estat, tecla, mode, com clica i STOP) i la secció «Clicker»
     de ⚙ Ajustos (la resta d'opcions), dins de «pare_ajustos»."""
 
-    def __init__(self, pare, pare_ajustos):
+    def __init__(self, pare, pare_ajustos, shop_stats=None, fmt_diners=None):
         self.c = c = Clicker()
         c.carrega()
+        self.shop_stats = shop_stats
+        self.fmt_diners = fmt_diners or (lambda x: f"${x:.2f}")
         self.canviant = None       # "vk" o "vk_clic" mentre s'espera la tecla nova
         self.f = f = tk.Frame(pare, bg=FONS)
         self.aj = aj = tk.Frame(pare_ajustos, bg=FONS)
@@ -684,8 +920,27 @@ class Pestanya:
 
         self.estat = tk.Label(f, font=("Segoe UI", 18, "bold"), bg=FONS, anchor="w")
         self.estat.grid(row=0, column=0, columnspan=2, sticky="w")
-        self.clics = self.fila(f, 1, t("clics"), lambda pare: tk.Label(pare, anchor="e", **TEXT))
-        self.ara = self.fila(f, 2, t("cps_ara"), lambda pare: tk.Label(pare, anchor="e", **TEXT))
+        self.l_clics = tk.Label(f, text=t("clics"), anchor="w", **TEXT)
+        self.clics = tk.Label(f, anchor="e", **TEXT)
+        self.l_ara = tk.Label(f, text=t("cps_ara"), anchor="w", **TEXT)
+        self.ara = tk.Label(f, anchor="e", **TEXT)
+        self.l_clics.grid(row=1, column=0, sticky="w", padx=(0, 16), pady=2)
+        self.clics.grid(row=1, column=1, sticky="e", pady=2)
+        self.l_ara.grid(row=2, column=0, sticky="w", padx=(0, 16), pady=2)
+        self.ara.grid(row=2, column=1, sticky="e", pady=2)
+        self.marc_shop_stats = ms = tk.Frame(f, bg=FONS)
+        ms.columnconfigure(1, weight=1)
+        self.s_hora = tk.Label(ms, font=("Segoe UI", 14, "bold"), bg=FONS, fg="#7ee787", anchor="w")
+        self.s_hora.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 2))
+        self.s_venda = self.fila(ms, 1, t("per_venda"), lambda pare: tk.Label(pare, anchor="e", **TEXT))
+        self.s_ultima = self.fila(ms, 2, t("ultima"), lambda pare: tk.Label(pare, anchor="e", **TEXT))
+        self.s_total = self.fila(ms, 3, t("total"), lambda pare: tk.Label(pare, anchor="e", **TEXT))
+        self.s_temps = self.fila(ms, 4, t("temps"), lambda pare: tk.Label(pare, anchor="e", **TEXT))
+        ms_botons = tk.Frame(ms, bg=FONS)
+        ms_botons.grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self.b_s_pausa = tk.Button(ms_botons, text=t("pausa"), command=self.pausa_shop, padx=8, **BOTO)
+        self.b_s_pausa.pack(side="left", padx=(0, 6))
+        tk.Button(ms_botons, text=t("reinicia"), command=self.reinicia_shop, padx=8, **BOTO).pack(side="left")
         tk.Frame(f, bg="#333", height=1).grid(row=3, column=0, columnspan=2, sticky="ew", pady=8)
         self.b_vk = self.fila(f, 4, t("tecla_act"),
                               lambda pare: tk.Button(pare, command=lambda: self.canvia("vk"), padx=10, **BOTO))
@@ -699,10 +954,15 @@ class Pestanya:
         self.l_enc = tk.Label(f, text=t("enc_toggle"), anchor="w", **TEXT)
         self.o_enc = Opcions(f, ((False, t("no")), (True, t("si"))), c.enc_actiu,
                              lambda v: self.posa("enc_actiu", v))
+        self.l_vert = tk.Label(f, text=t("vert_toggle"), anchor="w", **TEXT)
+        self.o_vert = Opcions(f, ((False, t("no")), (True, t("si"))), c.vertical_actiu,
+                              lambda v: self.posa("vertical_actiu", v))
+        self.b_shop_ara = tk.Button(f, command=c.demana_shop, padx=10, pady=3, **BOTO)
+        self.b_shop_ara.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         self.avis = tk.Label(f, anchor="w", justify="left", wraplength=330, **PETIT)
-        self.avis.grid(row=8, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        self.avis.grid(row=10, column=0, columnspan=2, sticky="w", pady=(8, 0))
         baix = tk.Frame(f, bg=FONS)
-        baix.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        baix.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         tk.Button(baix, text=t("ajuda"), width=9, **BOTO,
                   command=lambda: messagebox.showinfo(t("ajuda_titol"), t("ajuda_text"), parent=f)).pack(side="left")
         signa = tk.Label(baix, text="Developed by Vlarac", cursor="hand2",
@@ -711,7 +971,7 @@ class Pestanya:
         signa.bind("<Button-1>", lambda _: webbrowser.open("https://github.com/Vlarac03"))
         self.stop = tk.Button(f, text="⏹ STOP", command=c.atura, relief="flat", fg="#ffffff",
                               font=("Segoe UI", 11, "bold"), pady=4)
-        self.stop.grid(row=10, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.stop.grid(row=12, column=0, columnspan=2, sticky="ew", pady=(10, 0))
 
         self.cps = self.fila(aj, 0, t("cps"), lambda pare: tk.Entry(pare, **CAMP))
         self.limit = self.fila(aj, 1, t("limit"), lambda pare: tk.Entry(pare, **CAMP))
@@ -734,12 +994,35 @@ class Pestanya:
         tk.Label(marc_shop, text="min", **TEXT).pack(side="left", padx=(6, 0))
         tk.Label(aj, text=t("shop_rang"), anchor="w", **TEXT).grid(row=10, column=0, sticky="w", padx=(0, 16), pady=2)
         marc_shop.grid(row=10, column=1, sticky="e", pady=2)
-        self.fila(aj, 11, t("enc_nivell"), lambda pare: Opcions(
+        self.b_vk_shop = self.fila(aj, 11, t("tecla_shop"),
+                                   lambda pare: tk.Button(pare, command=lambda: self.canvia("vk_shop"), padx=10, **BOTO))
+        marc_vg = tk.Frame(aj, bg=FONS)
+        self.vert_graus = tk.Entry(marc_vg, **{**CAMP, "width": 5})
+        self.vert_graus.pack(side="left")
+        tk.Label(marc_vg, text="°", **TEXT).pack(side="left", padx=(6, 0))
+        tk.Label(aj, text=t("vert_graus"), anchor="w", **TEXT).grid(row=12, column=0, sticky="w", padx=(0, 16), pady=2)
+        marc_vg.grid(row=12, column=1, sticky="e", pady=2)
+        marc_vv = tk.Frame(aj, bg=FONS)
+        self.vert_vel = tk.Entry(marc_vv, **{**CAMP, "width": 5})
+        self.vert_vel.pack(side="left")
+        tk.Label(marc_vv, text=t("cicles_s"), **TEXT).pack(side="left", padx=(6, 0))
+        tk.Label(aj, text=t("vert_vel"), anchor="w", **TEXT).grid(row=13, column=0, sticky="w", padx=(0, 16), pady=2)
+        marc_vv.grid(row=13, column=1, sticky="e", pady=2)
+        marc_vl = tk.Frame(aj, bg=FONS)
+        self.vert_lenta_cada = tk.Entry(marc_vl, **{**CAMP, "width": 5})
+        self.vert_lenta_dur = tk.Entry(marc_vl, **{**CAMP, "width": 5})
+        self.vert_lenta_cada.pack(side="left")
+        tk.Label(marc_vl, text="s /", **TEXT).pack(side="left", padx=4)
+        self.vert_lenta_dur.pack(side="left")
+        tk.Label(marc_vl, text="s", **TEXT).pack(side="left", padx=(4, 0))
+        tk.Label(aj, text=t("vert_lenta"), anchor="w", **TEXT).grid(row=14, column=0, sticky="w", padx=(0, 16), pady=2)
+        marc_vl.grid(row=14, column=1, sticky="e", pady=2)
+        self.fila(aj, 15, t("enc_nivell"), lambda pare: Opcions(
             pare, [(n, str(n)) for n in accions.NIVELLS_LLIBRE], c.enc_nivell,
             lambda v: self.posa("enc_nivell", v)))
-        tk.Label(aj, text=t("enc_tipus"), anchor="nw", **TEXT).grid(row=12, column=0, sticky="nw", padx=(0, 16), pady=4)
+        tk.Label(aj, text=t("enc_tipus"), anchor="nw", **TEXT).grid(row=16, column=0, sticky="nw", padx=(0, 16), pady=4)
         marc_tipus = tk.Frame(aj, bg=FONS)
-        marc_tipus.grid(row=12, column=1, sticky="e", pady=2)
+        marc_tipus.grid(row=16, column=1, sticky="e", pady=2)
         self.b_tipus = {}
         for idx, tip in enumerate(accions.TIPUS_LLIBRE):
             b = tk.Button(marc_tipus, text=t("llibre_" + tip), command=lambda tp=tip: self.tria_tipus(tp),
@@ -747,7 +1030,8 @@ class Pestanya:
             b.grid(row=idx // 4, column=idx % 4, padx=(0, 2), pady=(0, 2))
             self.b_tipus[tip] = b
         self._pinta_tipus()
-        for camp in (self.cps, self.limit, self.casella, self.shop_min, self.shop_max):
+        for camp in (self.cps, self.limit, self.casella, self.shop_min, self.shop_max,
+                     self.vert_graus, self.vert_vel, self.vert_lenta_cada, self.vert_lenta_dur):
             camp.bind("<KeyRelease>", lambda _: self.desa())
             camp.bind("<FocusOut>", lambda _: self.mostra_camps())
         self.mostra_camps()
@@ -798,13 +1082,41 @@ class Pestanya:
                 self.c.shop_min, self.c.shop_max = a, b
         except ValueError:
             pass
+        try:
+            g = float(self.vert_graus.get().replace(",", "."))
+            if 5 <= g <= 180:
+                self.c.vertical_graus = g
+        except ValueError:
+            pass
+        try:
+            v = float(self.vert_vel.get().replace(",", "."))
+            if 0.1 <= v <= 20.0:
+                self.c.vertical_vel = v
+        except ValueError:
+            pass
+        try:
+            lc = float(self.vert_lenta_cada.get().replace(",", "."))
+            if lc == 0 or 3 <= lc <= 300:
+                self.c.vertical_lenta_cada = lc
+        except ValueError:
+            pass
+        try:
+            ld = float(self.vert_lenta_dur.get().replace(",", "."))
+            if 1.0 <= ld <= 15.0:
+                self.c.vertical_lenta_dur = ld
+        except ValueError:
+            pass
         self.c.desa_config()
 
     def mostra_camps(self):
         """En sortir del camp, hi deixa el valor que es fa servir de veritat."""
         for camp, valor in ((self.cps, f"{self.c.cps:g}"), (self.limit, str(self.c.limit)),
                             (self.casella, str(self.c.fixa or "auto")),
-                            (self.shop_min, f"{self.c.shop_min:g}"), (self.shop_max, f"{self.c.shop_max:g}")):
+                            (self.shop_min, f"{self.c.shop_min:g}"), (self.shop_max, f"{self.c.shop_max:g}"),
+                            (self.vert_graus, f"{self.c.vertical_graus:g}"),
+                            (self.vert_vel, f"{self.c.vertical_vel:g}"),
+                            (self.vert_lenta_cada, f"{self.c.vertical_lenta_cada:g}"),
+                            (self.vert_lenta_dur, f"{self.c.vertical_lenta_dur:g}")):
             camp.delete(0, "end")
             camp.insert(0, valor)
 
@@ -812,7 +1124,7 @@ class Pestanya:
         """Espera la tecla nova (a qualsevol finestra; el fil del clicker la detecta)."""
         self.c.atura("canvi de tecla")
         self.canviant = quina
-        self.c.capta_ratoli = quina == "vk"   # la tecla que prem el clicker ha de ser del teclat
+        self.c.capta_ratoli = quina in ("vk", "vk_shop")   # la tecla que prem el clicker ha de ser del teclat
         self.c.capta = lambda vk: self.tecla_nova(quina, vk)
 
     def tecla_nova(self, quina, vk):    # crida-la des del fil del clicker
@@ -820,6 +1132,16 @@ class Pestanya:
             setattr(self.c, quina, vk)
             self.c.desa_config()
         self.canviant = None
+
+    def pausa_shop(self):
+        if self.shop_stats:
+            pausat = self.shop_stats.pausa(time.time())
+            self.b_s_pausa.config(text=t("continua") if pausat else t("pausa"))
+
+    def reinicia_shop(self):
+        if self.shop_stats:
+            self.shop_stats.reinicia()
+            self.b_s_pausa.config(text=t("pausa"))
 
     def pinta(self):
         c = self.c
@@ -830,10 +1152,32 @@ class Pestanya:
             self.estat.config(text=t("aturat"), fg="#8b8b8b")
             self.stop.config(state="disabled", bg="#333")
         # en mantingut no es fan clics: un 0 semblaria que no fa res
-        self.clics.config(text="—" if c.mantingut else f"{c.clics}" + (f" / {c.limit}" if c.limit else ""))
-        self.ara.config(text="—" if c.mantingut else str(c.per_segon()))
+        if c.mantingut and self.shop_stats:
+            self.l_clics.grid_remove()
+            self.clics.grid_remove()
+            self.l_ara.grid_remove()
+            self.ara.grid_remove()
+            self.marc_shop_stats.grid(row=1, rowspan=2, column=0, columnspan=2, sticky="ew")
+            r = self.shop_stats.resum(time.time())
+            fmt = self.fmt_diners
+            self.s_hora.config(text=t("per_hora", d=fmt(r["hora"])))
+            self.s_venda.config(text=fmt(r["venda"]))
+            self.s_ultima.config(text=fmt(self.shop_stats.ultima) if self.shop_stats.vendes else "—")
+            self.s_total.config(text=t("vendes", d=fmt(self.shop_stats.total), n=self.shop_stats.vendes))
+            m = int(r["minuts"])
+            self.s_temps.config(text=f"{m // 60} h {m % 60:02d} min")
+        else:
+            self.marc_shop_stats.grid_remove()
+            self.l_clics.grid(row=1, column=0, sticky="w", padx=(0, 16), pady=2)
+            self.clics.grid(row=1, column=1, sticky="e", pady=2)
+            self.l_ara.grid(row=2, column=0, sticky="w", padx=(0, 16), pady=2)
+            self.ara.grid(row=2, column=1, sticky="e", pady=2)
+            self.clics.config(text="—" if c.mantingut else f"{c.clics}" + (f" / {c.limit}" if c.limit else ""))
+            self.ara.config(text="—" if c.mantingut else str(c.per_segon()))
         self.b_vk.config(text=t("prem") if self.canviant == "vk" else nom_tecla(c.vk))
         self.b_vk_clic.config(text=t("prem") if self.canviant == "vk_clic" else nom_tecla(c.vk_clic))
+        self.b_vk_shop.config(text=t("prem") if self.canviant == "vk_shop" else nom_tecla(c.vk_shop))
+        self.b_shop_ara.config(text=t("aturant") if c._macro_actiu else t("vendre_ara", k=nom_tecla(c.vk_shop)))
         for etiqueta, camp, r, veure in ((self.l_eina, self.casella, 8, pesca.PROTEGIR),
                                          (self.l_vk_clic, self.b_vk_clic, 3, c.boto == "tecla")):
             if veure:
@@ -842,11 +1186,12 @@ class Pestanya:
             else:
                 etiqueta.grid_remove()
                 camp.grid_remove()
-        for etiqueta, camp, veure in ((self.l_shop, self.o_shop, c.mantingut),
-                                      (self.l_enc, self.o_enc, not c.mantingut)):
+        for etiqueta, camp, r, veure in ((self.l_shop, self.o_shop, 7, c.mantingut),
+                                         (self.l_enc, self.o_enc, 7, not c.mantingut),
+                                         (self.l_vert, self.o_vert, 8, c.mantingut)):
             if veure:
-                etiqueta.grid(row=7, column=0, sticky="w", padx=(0, 16), pady=2)
-                camp.grid(row=7, column=1, sticky="e", pady=2)
+                etiqueta.grid(row=r, column=0, sticky="w", padx=(0, 16), pady=2)
+                camp.grid(row=r, column=1, sticky="e", pady=2)
             else:
                 etiqueta.grid_remove()
                 camp.grid_remove()

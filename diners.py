@@ -36,6 +36,7 @@ from textos import t
 # el servidor posa icones (caràcters privats) abans del text i abans del $
 PESCAT = re.compile(r"\[CHAT\].*?El jugador (\S+) ha pescado: (.+)")
 VENUT = re.compile(r"\[CHAT\].*?Has vendido (\d+) pez/peces por\D*([\d.,]+)")
+VENUT_SHOP = re.compile(r"\[CHAT\].*?Has vendido (\d+) de .+? por\D*([\d.,]+)")
 USUARI = re.compile(r"Setting user: (\S+)")
 
 # rangs de temps de l'anti-AFK que es poden canviar a «⚙ Ajustos» (desats entre sessions)
@@ -167,9 +168,66 @@ class Comptador:
         }
 
 
+class ComptadorShop:
+    """Comptador de vendes de /shop (mineria): agrupa les línies seguides d'una mateixa venda."""
+
+    def __init__(self):
+        self.reinicia()
+
+    def reinicia(self):
+        self.inici = None
+        self.pausat_des = None
+        self.temps_pausat = 0.0
+        self.vendes = 0
+        self.total = 0.0
+        self.ultima = 0.0
+        self._ultim_t = None
+
+    def pausa(self, ara):
+        if self.pausat_des is None:
+            self.pausat_des = ara
+            return True
+        if self.inici is not None:
+            self.temps_pausat += ara - max(self.pausat_des, self.inici)
+        self.pausat_des = None
+        return False
+
+    def linia(self, text, ara):
+        if self.pausat_des is not None:
+            return
+        m = VENUT_SHOP.search(text)
+        if not m:
+            return
+        d = diners(m.group(2))
+        if self.inici is None:
+            self.inici = ara
+        if self._ultim_t is not None and ara - self._ultim_t <= 10.0:
+            self.ultima += d
+        else:
+            self.vendes += 1
+            self.ultima = d
+        self.total += d
+        self._ultim_t = ara
+
+    def resum(self, ara):
+        if self.inici is None:
+            minuts = 0
+        else:
+            ara = ara if self.pausat_des is None else max(self.pausat_des, self.inici)
+            minuts = (ara - self.inici - self.temps_pausat) / 60
+        per_min = self.total / minuts if minuts >= 1 else 0
+        return {
+            "hora": per_min * 60,
+            "minut": per_min,
+            "venda": self.total / self.vendes if self.vendes else 0,
+            "minuts": minuts,
+        }
+
+
 class App:
     def __init__(self):
         self.c = Comptador()
+        self.c_shop = ComptadorShop()
         self.cami = buscar_registre()
         self.f = None
         self.pos = 0
@@ -195,7 +253,7 @@ class App:
         self.ajustos = tk.Frame(arrel, bg=FONS)
         seccions = tk.Frame(self.ajustos, bg=FONS)
         seccions.grid(row=1, column=0, sticky="nsew")
-        clicker = Pestanya(arrel, seccions)
+        clicker = Pestanya(arrel, seccions, shop_stats=self.c_shop, fmt_diners=format_diners)
         self.clicker = clicker.c
         self.clicker.ocupat = lambda: self.fil is not None and self.fil.is_alive()
         self.pinta_avis = {}
@@ -613,6 +671,7 @@ class App:
                 self.f.seek(self.pos)
                 break
             self.c.linia(text, ara)
+            self.c_shop.linia(text, ara)
             self.pos = self.f.tell()
 
     def pinta(self):

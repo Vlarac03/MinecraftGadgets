@@ -38,7 +38,7 @@ import time
 import winsound
 from ctypes import wintypes
 
-from PIL import Image, ImageChops, ImageFilter, ImageStat
+from PIL import Image, ImageChops, ImageFilter
 
 from registre import log
 from textos import t
@@ -163,20 +163,23 @@ def miniatura(img):
 
 
 # cel·les de la miniatura que es comparen: la part de dalt sense el centre (suro, bloc que piques)
-# ni la de baix (mà, barra d'objectes, xat)
+# ni la de baix (mà, barra d'objectes, xat). ZONA_DALT és la franja sota la barra del servidor, fora del bloc que es pica.
 ZONA_VISTA = [(x, y) for y in range(17) for x in range(48) if not (14 <= x < 34 and y >= 5)]
-MASCARA_VISTA = Image.new("L", (48, 27))
-for _p in ZONA_VISTA:
-    MASCARA_VISTA.putpixel(_p, 255)
+ZONA_DALT = [(x, y) for y in range(2, 8) for x in range(48)]
 LLINDAR_MOGUT = 0.35 # fracció de la vista que ha de canviar per dir que t'han mogut
 
 
+def _canvi_zona(pa, pb, zona):
+    # la mediana ignora canvis globals de llum (pluja, vespre) sense deixar-se arrossegar per un bloc que canvia de color
+    difs = [pa[p] - pb[p] for p in zona]
+    med = statistics.median(difs)
+    return sum(abs(d - med) > 20 for d in difs) / len(difs)
+
+
 def canvi(a, b):
-    """Fracció de la vista (ZONA_VISTA) que ha canviat entre dues miniatures (0-1)."""
-    # sense la diferència de llum mitjana: el cel que s'enfosqueix (pluja, vespre) no és moure's
-    llum = round(ImageStat.Stat(a, MASCARA_VISTA).mean[0] - ImageStat.Stat(b, MASCARA_VISTA).mean[0])
-    b = b.point(lambda v: v + llum)
-    return sum(ImageChops.difference(a, b).histogram(MASCARA_VISTA)[21:]) / len(ZONA_VISTA)
+    """Fracció de la vista que ha canviat entre dues miniatures (0-1); exigeix canvi tant global com a dalt."""
+    pa, pb = a.load(), b.load()
+    return min(_canvi_zona(pa, pb, ZONA_VISTA), _canvi_zona(pa, pb, ZONA_DALT))
 
 
 class Vigia:
