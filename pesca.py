@@ -578,10 +578,14 @@ class Gana:
 
 
 def buscar_registre():
-    """El latest.log escrit més recentment (CurseForge o el launcher oficial)."""
+    """El latest.log escrit més recentment (CurseForge, Prism Launcher o el launcher oficial)."""
     casa = os.path.expanduser("~")
+    appdata = os.environ.get("APPDATA", "")
     candidats = glob.glob(os.path.join(casa, "curseforge", "minecraft", "Instances", "*", "logs", "latest.log"))
-    candidats.append(os.path.join(os.environ.get("APPDATA", ""), ".minecraft", "logs", "latest.log"))
+    if appdata:
+        candidats += glob.glob(os.path.join(appdata, "PrismLauncher", "instances", "*", "minecraft", "logs", "latest.log"))
+        candidats += glob.glob(os.path.join(appdata, "PrismLauncher", "instances", "*", ".minecraft", "logs", "latest.log"))
+        candidats.append(os.path.join(appdata, ".minecraft", "logs", "latest.log"))
     candidats = [c for c in candidats if os.path.isfile(c)]
     return max(candidats, key=os.path.getmtime) if candidats else None
 
