@@ -80,6 +80,19 @@ MIRA_GANA = 60        # s entre mirades a la barra de gana (de 4 cuixetes a 0 hi
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
 user32.SetProcessDPIAware()
+user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+
+
+def amb_dpi(fn):
+    """Executa fn() amb consciència DPI per monitor (-4) i restaura el context anterior."""
+    abans = user32.SetThreadDpiAwarenessContext(-4)
+    try:
+        return fn()
+    finally:
+        user32.SetThreadDpiAwarenessContext(abans)
 
 
 def reaccio():
@@ -250,13 +263,7 @@ def capturar(hwnd):
         time.sleep(1)
     # amb dues pantalles de zoom diferent, un procés «system DPI» veu la finestra retallada: aquest fil la
     # veu sencera (-4 = DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
-    user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
-    user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
-    abans = user32.SetThreadDpiAwarenessContext(-4)
-    try:
-        return _capturar(hwnd)
-    finally:
-        user32.SetThreadDpiAwarenessContext(abans)
+    return amb_dpi(lambda: _capturar(hwnd))
 
 
 def _capturar(hwnd):
@@ -320,8 +327,6 @@ def inactiu():
 
 def al_fons(hwnd):
     """Envia la finestra al fons de l'ordre Z perquè totes les finestres que hi havia al davant hi quedin."""
-    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
-                                    ctypes.c_int, ctypes.c_int, ctypes.c_uint]
     user32.SetWindowPos(hwnd, ctypes.c_void_p(1), 0, 0, 0, 0, 0x0013)  # HWND_BOTTOM, NOSIZE|NOMOVE|NOACTIVATE
 
 
@@ -805,7 +810,7 @@ def noms_jugadors(img, escala=None):
     de diosesmc porten el nom de color («70 Blaze», groc) i no compten.
 
     No mira la interfície (barres de dalt, xat, barra d'objectes): també hi ha textos amb requadre.
-    shortcut: un jugador amb el nom de color, ajupit o sense nom no es veu; mirar-ho si cal amb una gravació.
+    Límit conegut: els jugadors amb nom de color, ajupits o sense nom visible no es detecten.
     """
     e = escala or ESCALA
     w, h = img.size
@@ -957,23 +962,26 @@ def _pescar(hwnd, parar, avisa, guaita):
         avis("mogut" if any(AVISOS["mogut"].values()) else "parat", msg)
         return True
 
+    def dispara_mogut():
+        if AVISOS["mogut"]["parar"]:
+            if MOGUT:
+                treu_eina(hwnd, MOGUT)
+            msg = t("mogut", n=MOGUT) if MOGUT else t("mogut_sense_casella")
+            avisa(msg)
+            avis("mogut", msg)
+            return True
+        msg = t("mogut_avis")
+        avisa(msg)
+        avis("mogut", msg)
+        vigia.reinicia()
+        return False
+
     def mogut_despres(abans):
         if servidor_canviat():
             return True
         if (MOGUT or any(AVISOS["mogut"].values())) and vigia.mogut_entre(abans, hwnd):
-            if AVISOS["mogut"]["parar"]:
-                if MOGUT:
-                    treu_eina(hwnd, MOGUT)
-                msg = t("mogut", n=MOGUT) if MOGUT else t("mogut_sense_casella")
-                avisa(msg)
-                avis("mogut", msg)
-                return True
-            msg = t("mogut_avis")
-            avisa(msg)
-            avis("mogut", msg)
-            vigia.reinicia()
-        else:
-            vigia.reinicia()
+            return dispara_mogut()
+        vigia.reinicia()
         return False
 
     def mogut(img):
@@ -990,17 +998,7 @@ def _pescar(hwnd, parar, avisa, guaita):
             if JUGADOR["parar"]:
                 return True
         if (MOGUT or any(AVISOS["mogut"].values())) and vigia.mogut(img, hwnd):
-            if AVISOS["mogut"]["parar"]:
-                if MOGUT:
-                    treu_eina(hwnd, MOGUT)
-                msg = t("mogut", n=MOGUT) if MOGUT else t("mogut_sense_casella")
-                avisa(msg)
-                avis("mogut", msg)
-                return True
-            msg = t("mogut_avis")
-            avisa(msg)
-            avis("mogut", msg)
-            vigia.reinicia()
+            return dispara_mogut()
         return False
     prox_camera = time.time() + random.uniform(*CAMERA)
     prox_pas = time.time() + random.uniform(*PAS)

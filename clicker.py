@@ -16,6 +16,7 @@ import threading
 import time
 import tkinter as tk
 import webbrowser
+from tkinter import font as tkfont
 from tkinter import messagebox
 
 import accions
@@ -58,6 +59,39 @@ REFER = 60  # s: en Toggle amb «Mantingut», cada quant es deixa anar i es torn
 RONDA_LENTA = 4.0  # s: durada d'un cicle vertical lent després de cada /shop
 
 RATOLI = {0x01: "r_esq", 0x02: "r_dret", 0x04: "r_mig", 0x05: "r_4", 0x06: "r_5"}   # claus de textos.py
+
+
+def xips_proteccio():
+    """Icones discretes de les proteccions actives (eina, menjar, avisos)."""
+    icones = []
+    if pesca.PROTEGIR or any(pesca.AVISOS["eina"].values()):
+        icones.append("🛡")
+    if pesca.MENJAR:
+        icones.append("🍖")
+    if pesca.MOGUT > 0 or any(v for k in ("pegat", "jugador", "mogut") for v in pesca.AVISOS[k].values()):
+        icones.append("👁")
+    return " ".join(icones)
+
+
+def format_compte(segons):
+    """Converteix segons restants a 'M:SS'."""
+    s = max(0, int(segons))
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def format_temps(minuts):
+    """Converteix minuts a 'H h MM min'."""
+    m = int(minuts)
+    return f"{m // 60} h {m % 60:02d} min"
+
+
+def _ona_triangular(f):
+    """Ona triangular de fase f ∈ [0, 1) amb rang [-1, 1]."""
+    if f < 0.25:
+        return 4.0 * f
+    if f < 0.75:
+        return 2.0 - 4.0 * f
+    return 4.0 * f - 4.0
 
 
 def nom_tecla(vk):
@@ -131,6 +165,7 @@ class Clicker:
         self._vert_y = 0
         self._vert_t = 0.0
         self._vert_actiu_ara = False
+        self._vert_pausa_motiu = ""
         self._vert_lock = threading.Lock()
         self.prox_xp = 0.0
         self.msg_accio = ""
@@ -263,6 +298,7 @@ class Clicker:
             self._vert_y = 0
             self._vert_t = 0.0
             self._vert_actiu_ara = False
+            self._vert_pausa_motiu = ""
             self._en_lenta = False
             self._prox_lenta = (time.perf_counter() + self.vertical_lenta_cada
                                 if self.vertical_lenta_cada > 0 else 0.0)
@@ -615,8 +651,17 @@ class Clicker:
             if not hwnd or user32.GetForegroundWindow() != hwnd or pesca.cursor_visible():
                 self._vert_t = 0.0
                 self._vert_actiu_ara = False
+                motiu = ("sense finestra" if not hwnd
+                         else "joc al darrere" if user32.GetForegroundWindow() != hwnd
+                         else "cursor visible")
+                if motiu != self._vert_pausa_motiu:
+                    self._vert_pausa_motiu = motiu
+                    log.info("Vertical pausat: %s", motiu)
                 return
             self._vert_actiu_ara = True
+            if self._vert_pausa_motiu:
+                log.info("Vertical reprès")
+                self._vert_pausa_motiu = ""
             if self._vert_t == 0.0:
                 self._vert_t = ara
                 return
@@ -637,15 +682,8 @@ class Clicker:
                 elif self.vertical_lenta_cada > 0 and self._prox_lenta and ara >= self._prox_lenta:
                     self._en_lenta = True
             self._vert_fase = nova_fase
-            f = self._vert_fase
-            if f < 0.25:
-                ona = 4.0 * f
-            elif f < 0.75:
-                ona = 2.0 - 4.0 * f
-            else:
-                ona = 4.0 * f - 4.0
             amp_px = (self.vertical_graus / 2.0) * self._px_grau
-            objectiu = round(amp_px * ona)
+            objectiu = round(amp_px * _ona_triangular(self._vert_fase))
             dy = objectiu - self._vert_y
             if dy:
                 user32.mouse_event(0x0001, 0, dy, 0, 0)
@@ -664,13 +702,19 @@ class Clicker:
             self._vert_fase = 0.0
             self._vert_t = 0.0
             self._vert_actiu_ara = False
+            self._vert_pausa_motiu = ""
             self._en_lenta = False
         if centrat:
             time.sleep(0.08)
 
     def _ronda_lenta(self, hwnd, durada=RONDA_LENTA):
         """Fa 1 cicle vertical lent mantenint el clic per trencar blocs propers que no s'instaminen."""
-        if not hwnd or user32.GetForegroundWindow() != hwnd or pesca.cursor_visible():
+        if not hwnd or user32.GetForegroundWindow() != hwnd:
+            return
+        fi_cur = time.perf_counter() + 0.5
+        while self.clicant and user32.GetForegroundWindow() == hwnd and pesca.cursor_visible() and time.perf_counter() < fi_cur:
+            time.sleep(0.05)
+        if not self.clicant or user32.GetForegroundWindow() != hwnd or pesca.cursor_visible():
             return
         log.info("Ronda lenta vertical (%.1f s)", durada)
         self.mante(time.perf_counter())
@@ -684,13 +728,7 @@ class Clicker:
                 f = (time.perf_counter() - t0) / durada
                 if f >= 1.0:
                     break
-                if f < 0.25:
-                    ona = 4.0 * f
-                elif f < 0.75:
-                    ona = 2.0 - 4.0 * f
-                else:
-                    ona = 4.0 * f - 4.0
-                objectiu = round(amp_px * ona)
+                objectiu = round(amp_px * _ona_triangular(f))
                 dy = objectiu - y_actual
                 if dy:
                     user32.mouse_event(0x0001, 0, dy, 0, 0)
@@ -870,12 +908,85 @@ class Clicker:
             time.sleep(0.001)
 
 
-FONS = "#1e1e1e"
-TEXT = {"bg": FONS, "fg": "#e8e8e8", "font": ("Segoe UI", 11)}
-PETIT = {"bg": FONS, "fg": "#8b8b8b", "font": ("Segoe UI", 8)}
-BOTO = {"relief": "flat", "bg": "#333", "fg": "#e8e8e8", "activebackground": "#444",
-        "activeforeground": "#e8e8e8", "font": ("Segoe UI", 10), "cursor": "hand2"}
-CAMP = {"bg": "#333", "fg": "#e8e8e8", "relief": "flat", "insertbackground": "#e8e8e8",
+class EscalaUI:
+    """Escala les fonts compartides de la interfície en redimensionar la finestra.
+
+    Les estadístiques escalen fins a 2.0x; els controls es mantenen proporcionats.
+    """
+
+    BASE = {
+        "titol": ("Segoe UI", 18, "bold", False, 9, 2.0),
+        "subtitol": ("Segoe UI", 14, "bold", False, 8, 2.0),
+        "text": ("Segoe UI", 11, "normal", False, 7, 1.8),
+        "boto_gran": ("Segoe UI", 11, "bold", False, 8, 1.35),
+        "boto": ("Segoe UI", 10, "normal", False, 7, 1.3),
+        "pestanya": ("Segoe UI", 10, "bold", False, 7, 1.3),
+        "petit": ("Segoe UI", 8, "normal", False, 6, 1.25),
+        "signa": ("Segoe UI", 8, "normal", True, 6, 1.2),
+    }
+
+    def __init__(self, arrel):
+        self._factor = 1.0
+        self._fonts = {
+            nom: tkfont.Font(root=arrel, family=fam, size=pt, weight=pes, underline=sub)
+            for nom, (fam, pt, pes, sub, _min, _maxf) in self.BASE.items()
+        }
+
+    def font(self, nom):
+        return self._fonts[nom]
+
+    def aplica_estils(self):
+        TEXT["font"] = self._fonts["text"]
+        PETIT["font"] = self._fonts["petit"]
+        BOTO["font"] = self._fonts["boto"]
+        CAMP["font"] = self._fonts["text"]
+
+    def escala(self, factor):
+        f = round(min(max(factor, 0.55), 2.0) * 20) / 20
+        if f == self._factor:
+            return False
+        self._factor = f
+        for nom, (_fam, pt, _pes, _sub, minim, max_f) in self.BASE.items():
+            self._fonts[nom].configure(size=max(minim, round(pt * min(f, max_f))))
+        return True
+
+
+TEMA = {
+    "fons": "#181a1f",
+    "targeta": "#21252b",
+    "vora": "#30363d",
+    "boto_bg": "#2b3038",
+    "boto_hover": "#383e48",
+    "verd": "#238636",
+    "verd_hover": "#2ea043",
+    "verd_text": "#7ee787",
+    "vermell": "#b62324",
+    "vermell_hover": "#da3633",
+    "vermell_text": "#f85149",
+    "text_fg": "#e6edf3",
+    "text_suau": "#8b949e",
+    "signa_fg": "#6e7681",
+}
+FONS = TEMA["fons"]
+TARGETA = TEMA["targeta"]
+VORA = TEMA["vora"]
+BOTO_BG = TEMA["boto_bg"]
+BOTO_HOVER = TEMA["boto_hover"]
+VERD = TEMA["verd"]
+VERD_HOVER = TEMA["verd_hover"]
+VERD_TEXT = TEMA["verd_text"]
+VERMELL = TEMA["vermell"]
+VERMELL_HOVER = TEMA["vermell_hover"]
+VERMELL_TEXT = TEMA["vermell_text"]
+TEXT_FG = TEMA["text_fg"]
+TEXT_SUAU = TEMA["text_suau"]
+SIGNA_FG = TEMA["signa_fg"]
+
+TEXT = {"bg": FONS, "fg": TEXT_FG, "font": ("Segoe UI", 11)}
+PETIT = {"bg": FONS, "fg": TEXT_SUAU, "font": ("Segoe UI", 8)}
+BOTO = {"relief": "flat", "bg": BOTO_BG, "fg": TEXT_FG, "activebackground": BOTO_HOVER,
+        "activeforeground": TEXT_FG, "font": ("Segoe UI", 10), "cursor": "hand2"}
+CAMP = {"bg": BOTO_BG, "fg": TEXT_FG, "relief": "flat", "insertbackground": TEXT_FG,
         "justify": "center", "font": ("Segoe UI", 11), "width": 6}
 
 
@@ -899,79 +1010,117 @@ class Opcions(tk.Frame):
     def pinta(self):
         for clau, b in self.botons.items():
             triat = clau == self.valor
-            b.config(bg="#238636" if triat else "#333", fg="#ffffff" if triat else "#b0b0b0",
-                     activebackground="#2ea043" if triat else "#444")
+            b.config(bg=VERD if triat else BOTO_BG, fg="#ffffff" if triat else "#b0b8c1",
+                     activebackground=VERD_HOVER if triat else BOTO_HOVER)
 
 
 class Pestanya:
     """La pestanya «Clicker» de Minecraft Gadgets (estat, tecla, mode, com clica i STOP) i la secció «Clicker»
     de ⚙ Ajustos (la resta d'opcions), dins de «pare_ajustos»."""
 
-    def __init__(self, pare, pare_ajustos, shop_stats=None, fmt_diners=None):
+    def __init__(self, pare, pare_ajustos, shop_stats=None, fmt_diners=None, ui=None, on_mode_change=None):
         self.c = c = Clicker()
         c.carrega()
         self.shop_stats = shop_stats
         self.fmt_diners = fmt_diners or (lambda x: f"${x:.2f}")
+        self.ui = ui
+        self.on_mode_change = on_mode_change
+        self.compacte = False
+        self._ultim_layout = None
+        self._ultim_avis_c = ""
+        self._gap = 16
         self.canviant = None       # "vk" o "vk_clic" mentre s'espera la tecla nova
         self.f = f = tk.Frame(pare, bg=FONS)
         self.aj = aj = tk.Frame(pare_ajustos, bg=FONS)
-        for marc in (f, aj):
-            marc.columnconfigure(1, weight=1)
+        f.columnconfigure(0, weight=1)
+        aj.columnconfigure(1, weight=1)
 
-        self.estat = tk.Label(f, font=("Segoe UI", 18, "bold"), bg=FONS, anchor="w")
-        self.estat.grid(row=0, column=0, columnspan=2, sticky="w")
-        self.l_clics = tk.Label(f, text=t("clics"), anchor="w", **TEXT)
-        self.clics = tk.Label(f, anchor="e", **TEXT)
-        self.l_ara = tk.Label(f, text=t("cps_ara"), anchor="w", **TEXT)
-        self.ara = tk.Label(f, anchor="e", **TEXT)
-        self.l_clics.grid(row=1, column=0, sticky="w", padx=(0, 16), pady=2)
-        self.clics.grid(row=1, column=1, sticky="e", pady=2)
-        self.l_ara.grid(row=2, column=0, sticky="w", padx=(0, 16), pady=2)
-        self.ara.grid(row=2, column=1, sticky="e", pady=2)
-        self.marc_shop_stats = ms = tk.Frame(f, bg=FONS)
+        f_titol = ui.font("titol") if ui else ("Segoe UI", 18, "bold")
+        f_subtitol = ui.font("subtitol") if ui else ("Segoe UI", 14, "bold")
+        f_boto_gran = ui.font("boto_gran") if ui else ("Segoe UI", 11, "bold")
+        f_petit = ui.font("petit") if ui else PETIT["font"]
+        f_signa = ui.font("signa") if ui else ("Segoe UI", 8, "underline")
+        text_t = {**TEXT, "bg": TARGETA}
+
+        self.marc_stats = st = tk.Frame(f, bg=TARGETA, highlightbackground=VORA, highlightthickness=1,
+                                        padx=10, pady=8)
+        st.columnconfigure(1, weight=1)
+        st.grid(row=0, column=0, columnspan=2, sticky="ew")
+
+        self.estat = tk.Label(st, font=f_titol, bg=TARGETA, anchor="w")
+        self.estat.grid(row=0, column=0, sticky="w")
+        self.xips = tk.Label(st, text="", anchor="e", bg=TARGETA, fg=TEXT_SUAU, font=f_petit)
+        self.xips.grid(row=0, column=1, sticky="e")
+        self.l_clics = tk.Label(st, text=t("clics"), anchor="w", **text_t)
+        self.clics = tk.Label(st, anchor="e", **text_t)
+        self.l_ara = tk.Label(st, text=t("cps_ara"), anchor="w", **text_t)
+        self.ara = tk.Label(st, anchor="e", **text_t)
+        self.l_clics.grid(row=1, column=0, sticky="w", padx=(0, 16), pady=1)
+        self.clics.grid(row=1, column=1, sticky="e", pady=1)
+        self.l_ara.grid(row=2, column=0, sticky="w", padx=(0, 16), pady=1)
+        self.ara.grid(row=2, column=1, sticky="e", pady=1)
+        self.marc_shop_stats = ms = tk.Frame(st, bg=TARGETA)
         ms.columnconfigure(1, weight=1)
-        self.s_hora = tk.Label(ms, font=("Segoe UI", 14, "bold"), bg=FONS, fg="#7ee787", anchor="w")
+        self.s_hora = tk.Label(ms, font=f_subtitol, bg=TARGETA, fg=VERD_TEXT, anchor="w")
         self.s_hora.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 2))
-        self.s_venda = self.fila(ms, 1, t("per_venda"), lambda pare: tk.Label(pare, anchor="e", **TEXT))
-        self.s_ultima = self.fila(ms, 2, t("ultima"), lambda pare: tk.Label(pare, anchor="e", **TEXT))
-        self.s_total = self.fila(ms, 3, t("total"), lambda pare: tk.Label(pare, anchor="e", **TEXT))
-        self.s_temps = self.fila(ms, 4, t("temps"), lambda pare: tk.Label(pare, anchor="e", **TEXT))
-        ms_botons = tk.Frame(ms, bg=FONS)
-        ms_botons.grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self._etiquetes_stats = [self.l_clics, self.l_ara]
+        self.s_venda = self._fila_stats(ms, 1, t("per_venda"), text_t)
+        self.s_ultima = self._fila_stats(ms, 2, t("ultima"), text_t)
+        self.s_total = self._fila_stats(ms, 3, t("total"), text_t)
+        self.s_temps = self._fila_stats(ms, 4, t("temps"), text_t)
+        self.s_prox = self._fila_stats(ms, 5, t("propera_venda"), text_t)
+        self.ms_botons = ms_botons = tk.Frame(ms, bg=TARGETA)
+        ms_botons.grid(row=6, column=0, columnspan=2, sticky="w", pady=(6, 0))
         self.b_s_pausa = tk.Button(ms_botons, text=t("pausa"), command=self.pausa_shop, padx=8, **BOTO)
         self.b_s_pausa.pack(side="left", padx=(0, 6))
         tk.Button(ms_botons, text=t("reinicia"), command=self.reinicia_shop, padx=8, **BOTO).pack(side="left")
-        tk.Frame(f, bg="#333", height=1).grid(row=3, column=0, columnspan=2, sticky="ew", pady=8)
-        self.b_vk = self.fila(f, 4, t("tecla_act"),
+
+        self.avis_compacte = tk.Label(f, anchor="w", justify="left", wraplength=200,
+                                      bg=FONS, fg=VERMELL_TEXT, font=f_petit)
+
+        self.marc_controls = mc = tk.Frame(f, bg=FONS)
+        mc.columnconfigure(1, weight=1)
+        mc.grid(row=2, column=0, columnspan=2, sticky="ew")
+        tk.Frame(mc, bg=VORA, height=1).grid(row=0, column=0, columnspan=2, sticky="ew", pady=(10, 8))
+        marc_perfils = tk.Frame(mc, bg=FONS)
+        self.b_perfil_minar = tk.Button(marc_perfils, text=t("perfil_minar"),
+                                        command=lambda: self.aplica_perfil("minar"), padx=8, bd=0, **BOTO)
+        self.b_perfil_minar.pack(side="left", padx=(0, 2))
+        self.b_perfil_pegar = tk.Button(marc_perfils, text=t("perfil_pegar"),
+                                        command=lambda: self.aplica_perfil("pegar"), padx=8, bd=0, **BOTO)
+        self.b_perfil_pegar.pack(side="left")
+        tk.Label(mc, text=t("perfil"), anchor="w", **TEXT).grid(row=1, column=0, sticky="w", padx=(0, 16), pady=2)
+        marc_perfils.grid(row=1, column=1, sticky="e", pady=2)
+        self.b_vk = self.fila(mc, 2, t("tecla_act"),
                               lambda pare: tk.Button(pare, command=lambda: self.canvia("vk"), padx=10, **BOTO))
-        self.fila(f, 5, t("mode"), lambda pare: Opcions(pare, (("mantenir", t("mantenir")), ("commutar", t("toggle"))),
+        self.fila(mc, 3, t("mode"), lambda pare: Opcions(pare, (("mantenir", t("mantenir")), ("commutar", t("toggle"))),
                                                           c.mode, lambda v: self.posa("mode", v)))
-        self.fila(f, 6, t("com_clica"), lambda pare: Opcions(
+        self.o_com_clica = self.fila(mc, 4, t("com_clica"), lambda pare: Opcions(
             pare, ((False, t("clics")), (True, t("mantingut"))), c.mantingut, lambda v: self.posa("mantingut", v)))
-        self.l_shop = tk.Label(f, text=t("shop_toggle"), anchor="w", **TEXT)
-        self.o_shop = Opcions(f, ((False, t("no")), (True, t("si"))), c.shop_actiu,
+        self.l_shop = tk.Label(mc, text=t("shop_toggle"), anchor="w", **TEXT)
+        self.o_shop = Opcions(mc, ((False, t("no")), (True, t("si"))), c.shop_actiu,
                               lambda v: self.posa("shop_actiu", v))
-        self.l_enc = tk.Label(f, text=t("enc_toggle"), anchor="w", **TEXT)
-        self.o_enc = Opcions(f, ((False, t("no")), (True, t("si"))), c.enc_actiu,
+        self.l_enc = tk.Label(mc, text=t("enc_toggle"), anchor="w", **TEXT)
+        self.o_enc = Opcions(mc, ((False, t("no")), (True, t("si"))), c.enc_actiu,
                              lambda v: self.posa("enc_actiu", v))
-        self.l_vert = tk.Label(f, text=t("vert_toggle"), anchor="w", **TEXT)
-        self.o_vert = Opcions(f, ((False, t("no")), (True, t("si"))), c.vertical_actiu,
+        self.l_vert = tk.Label(mc, text=t("vert_toggle"), anchor="w", **TEXT)
+        self.o_vert = Opcions(mc, ((False, t("no")), (True, t("si"))), c.vertical_actiu,
                               lambda v: self.posa("vertical_actiu", v))
-        self.b_shop_ara = tk.Button(f, command=c.demana_shop, padx=10, pady=3, **BOTO)
-        self.b_shop_ara.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(6, 0))
-        self.avis = tk.Label(f, anchor="w", justify="left", wraplength=330, **PETIT)
-        self.avis.grid(row=10, column=0, columnspan=2, sticky="w", pady=(8, 0))
-        baix = tk.Frame(f, bg=FONS)
-        baix.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        self.b_shop_ara = tk.Button(mc, command=c.demana_shop, padx=10, pady=3, **BOTO)
+        self.b_shop_ara.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        self.avis = tk.Label(mc, anchor="w", justify="left", wraplength=330, **PETIT)
+        self.avis.grid(row=8, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        baix = tk.Frame(mc, bg=FONS)
+        baix.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         tk.Button(baix, text=t("ajuda"), width=9, **BOTO,
                   command=lambda: messagebox.showinfo(t("ajuda_titol"), t("ajuda_text"), parent=f)).pack(side="left")
         signa = tk.Label(baix, text="Developed by Vlarac", cursor="hand2",
-                         bg=FONS, fg="#6e7681", font=("Segoe UI", 8, "underline"))
+                         bg=FONS, fg=SIGNA_FG, font=f_signa)
         signa.pack(side="right")
         signa.bind("<Button-1>", lambda _: webbrowser.open("https://github.com/Vlarac03"))
-        self.stop = tk.Button(f, text="⏹ STOP", command=c.atura, relief="flat", fg="#ffffff",
-                              font=("Segoe UI", 11, "bold"), pady=4)
-        self.stop.grid(row=12, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.stop = tk.Button(mc, text="⏹ STOP", command=c.atura, relief="flat", fg="#ffffff",
+                              font=f_boto_gran, pady=4, cursor="hand2")
+        self.stop.grid(row=10, column=0, columnspan=2, sticky="ew", pady=(10, 0))
 
         self.cps = self.fila(aj, 0, t("cps"), lambda pare: tk.Entry(pare, **CAMP))
         self.limit = self.fila(aj, 1, t("limit"), lambda pare: tk.Entry(pare, **CAMP))
@@ -984,7 +1133,7 @@ class Pestanya:
                                                                c.on, lambda v: self.posa("on", v)))
         self.l_eina = tk.Label(aj, text=t("casella"), anchor="w", **TEXT)
         self.casella = tk.Entry(aj, **CAMP)
-        tk.Frame(aj, bg="#333", height=1).grid(row=9, column=0, columnspan=2, sticky="ew", pady=8)
+        tk.Frame(aj, bg=VORA, height=1).grid(row=9, column=0, columnspan=2, sticky="ew", pady=8)
         marc_shop = tk.Frame(aj, bg=FONS)
         self.shop_min = tk.Entry(marc_shop, **{**CAMP, "width": 5})
         self.shop_max = tk.Entry(marc_shop, **{**CAMP, "width": 5})
@@ -1037,11 +1186,63 @@ class Pestanya:
         self.mostra_camps()
         self.pinta()
 
+    def _fila_stats(self, marc, r, text, estil):
+        lbl = tk.Label(marc, text=text, anchor="w", **estil)
+        lbl.grid(row=r, column=0, sticky="w", padx=(0, 16), pady=1)
+        self._etiquetes_stats.append(lbl)
+        w = tk.Label(marc, anchor="e", **estil)
+        w.grid(row=r, column=1, sticky="e", pady=1)
+        return w
+
     def fila(self, marc, r, text, fer):
         tk.Label(marc, text=text, anchor="w", **TEXT).grid(row=r, column=0, sticky="w", padx=(0, 16), pady=2)
         w = fer(marc)
         w.grid(row=r, column=1, sticky="e", pady=2)
         return w
+
+    def ajusta_espai(self, px, py, gap):
+        self._gap = gap
+        self.marc_stats.configure(padx=px, pady=py)
+        for lbl in self._etiquetes_stats:
+            lbl.grid_configure(padx=(0, gap))
+
+    def posa_compacte(self, actiu):
+        self.compacte = bool(actiu)
+        if self.compacte:
+            self.marc_controls.grid_remove()
+            self.ms_botons.grid_remove()
+        else:
+            self._ultim_avis_c = ""
+            self.avis_compacte.grid_remove()
+            self.marc_controls.grid(row=2, column=0, columnspan=2, sticky="ew")
+            self.ms_botons.grid(row=6, column=0, columnspan=2, sticky="w", pady=(6, 0))
+
+    def aplica_perfil(self, nom):
+        """Aplica amb un clic el paquet de Minar o de Pegar."""
+        c = self.c
+        if nom == "minar":
+            c.mantingut = True
+            c.shop_actiu = True
+            c.vertical_actiu = True
+            c.enc_actiu = False
+            if c.prox_shop <= 0:
+                c.prox_shop = time.time() + random.uniform(c.shop_min * 60, c.shop_max * 60)
+        elif nom == "pegar":
+            c.mantingut = False
+            c.enc_actiu = True
+            c.shop_actiu = False
+            c.vertical_actiu = False
+            c.prox_xp = time.time() + 1.0
+        else:
+            return
+        for opt, val in ((self.o_com_clica, c.mantingut), (self.o_shop, c.shop_actiu),
+                         (self.o_vert, c.vertical_actiu), (self.o_enc, c.enc_actiu)):
+            opt.valor = val
+            opt.pinta()
+        c.desa_config()
+        self.pinta(reprogramar=False)
+        if self.on_mode_change:
+            self.on_mode_change()
 
     def posa(self, nom, valor):
         setattr(self.c, nom, valor)
@@ -1050,6 +1251,9 @@ class Pestanya:
         elif nom == "enc_actiu" and valor:
             self.c.prox_xp = time.time() + 1.0
         self.c.desa_config()
+        if nom == "mantingut" and self.on_mode_change:
+            self.pinta(reprogramar=False)
+            self.on_mode_change()
 
     def tria_tipus(self, tipus):
         self.posa("enc_tipus", tipus)
@@ -1058,8 +1262,8 @@ class Pestanya:
     def _pinta_tipus(self):
         for tip, b in self.b_tipus.items():
             triat = tip == self.c.enc_tipus
-            b.config(bg="#238636" if triat else "#333", fg="#ffffff" if triat else "#b0b0b0",
-                     activebackground="#2ea043" if triat else "#444")
+            b.config(bg=VERD if triat else BOTO_BG, fg="#ffffff" if triat else "#b0b8c1",
+                     activebackground=VERD_HOVER if triat else BOTO_HOVER)
 
     def desa(self):
         try:
@@ -1143,58 +1347,70 @@ class Pestanya:
             self.shop_stats.reinicia()
             self.b_s_pausa.config(text=t("pausa"))
 
-    def pinta(self):
+    def pinta(self, reprogramar=True):
         c = self.c
         if c.clicant:
-            self.estat.config(text=t("premut") if c.mantingut else t("clicant"), fg="#7ee787")
-            self.stop.config(state="normal", bg="#b62324", activebackground="#da3633")
+            self.estat.config(text=t("premut") if c.mantingut else t("clicant"), fg=VERD_TEXT)
+            self.stop.config(state="normal", bg=VERMELL, activebackground=VERMELL_HOVER)
         else:
-            self.estat.config(text=t("aturat"), fg="#8b8b8b")
-            self.stop.config(state="disabled", bg="#333")
-        # en mantingut no es fan clics: un 0 semblaria que no fa res
+            self.estat.config(text=t("aturat"), fg=TEXT_SUAU)
+            self.stop.config(state="disabled", bg=BOTO_BG)
+        # només toca el grid quan canvia la disposició (evita redibuixos innecessaris 10 cops/s)
+        layout = (bool(c.mantingut), bool(self.shop_stats), bool(pesca.PROTEGIR), c.boto == "tecla")
+        if layout != self._ultim_layout:
+            self._ultim_layout = layout
+            if c.mantingut and self.shop_stats:
+                self.l_clics.grid_remove()
+                self.clics.grid_remove()
+                self.l_ara.grid_remove()
+                self.ara.grid_remove()
+                self.marc_shop_stats.grid(row=1, rowspan=2, column=0, columnspan=2, sticky="ew")
+            else:
+                self.marc_shop_stats.grid_remove()
+                self.l_clics.grid(row=1, column=0, sticky="w", padx=(0, self._gap), pady=1)
+                self.clics.grid(row=1, column=1, sticky="e", pady=1)
+                self.l_ara.grid(row=2, column=0, sticky="w", padx=(0, self._gap), pady=1)
+                self.ara.grid(row=2, column=1, sticky="e", pady=1)
+            for etiqueta, camp, r, veure in ((self.l_eina, self.casella, 8, pesca.PROTEGIR),
+                                             (self.l_vk_clic, self.b_vk_clic, 3, c.boto == "tecla")):
+                if veure:
+                    etiqueta.grid(row=r, column=0, sticky="w", padx=(0, 16), pady=2)
+                    camp.grid(row=r, column=1, sticky="e", pady=2)
+                else:
+                    etiqueta.grid_remove()
+                    camp.grid_remove()
+            for etiqueta, camp, r, veure in ((self.l_shop, self.o_shop, 5, c.mantingut),
+                                             (self.l_enc, self.o_enc, 5, not c.mantingut),
+                                             (self.l_vert, self.o_vert, 6, c.mantingut)):
+                if veure:
+                    etiqueta.grid(row=r, column=0, sticky="w", padx=(0, 16), pady=2)
+                    camp.grid(row=r, column=1, sticky="e", pady=2)
+                else:
+                    etiqueta.grid_remove()
+                    camp.grid_remove()
+        self.xips.config(text=xips_proteccio())
+        minar_on = c.mantingut and c.shop_actiu and c.vertical_actiu and not c.enc_actiu
+        pegar_on = (not c.mantingut) and c.enc_actiu and not c.shop_actiu and not c.vertical_actiu
+        for b, on in ((self.b_perfil_minar, minar_on), (self.b_perfil_pegar, pegar_on)):
+            b.config(bg=VERD if on else BOTO_BG, fg="#ffffff" if on else "#b0b8c1",
+                     activebackground=VERD_HOVER if on else BOTO_HOVER)
         if c.mantingut and self.shop_stats:
-            self.l_clics.grid_remove()
-            self.clics.grid_remove()
-            self.l_ara.grid_remove()
-            self.ara.grid_remove()
-            self.marc_shop_stats.grid(row=1, rowspan=2, column=0, columnspan=2, sticky="ew")
             r = self.shop_stats.resum(time.time())
             fmt = self.fmt_diners
             self.s_hora.config(text=t("per_hora", d=fmt(r["hora"])))
             self.s_venda.config(text=fmt(r["venda"]))
             self.s_ultima.config(text=fmt(self.shop_stats.ultima) if self.shop_stats.vendes else "—")
             self.s_total.config(text=t("vendes", d=fmt(self.shop_stats.total), n=self.shop_stats.vendes))
-            m = int(r["minuts"])
-            self.s_temps.config(text=f"{m // 60} h {m % 60:02d} min")
+            self.s_temps.config(text=format_temps(r["minuts"]))
+            self.s_prox.config(text=format_compte(c.prox_shop - time.time())
+                               if (c.clicant and c.shop_actiu and c.prox_shop > 0) else "—")
         else:
-            self.marc_shop_stats.grid_remove()
-            self.l_clics.grid(row=1, column=0, sticky="w", padx=(0, 16), pady=2)
-            self.clics.grid(row=1, column=1, sticky="e", pady=2)
-            self.l_ara.grid(row=2, column=0, sticky="w", padx=(0, 16), pady=2)
-            self.ara.grid(row=2, column=1, sticky="e", pady=2)
             self.clics.config(text="—" if c.mantingut else f"{c.clics}" + (f" / {c.limit}" if c.limit else ""))
             self.ara.config(text="—" if c.mantingut else str(c.per_segon()))
         self.b_vk.config(text=t("prem") if self.canviant == "vk" else nom_tecla(c.vk))
         self.b_vk_clic.config(text=t("prem") if self.canviant == "vk_clic" else nom_tecla(c.vk_clic))
         self.b_vk_shop.config(text=t("prem") if self.canviant == "vk_shop" else nom_tecla(c.vk_shop))
         self.b_shop_ara.config(text=t("aturant") if c._macro_actiu else t("vendre_ara", k=nom_tecla(c.vk_shop)))
-        for etiqueta, camp, r, veure in ((self.l_eina, self.casella, 8, pesca.PROTEGIR),
-                                         (self.l_vk_clic, self.b_vk_clic, 3, c.boto == "tecla")):
-            if veure:
-                etiqueta.grid(row=r, column=0, sticky="w", padx=(0, 16), pady=2)
-                camp.grid(row=r, column=1, sticky="e", pady=2)
-            else:
-                etiqueta.grid_remove()
-                camp.grid_remove()
-        for etiqueta, camp, r, veure in ((self.l_shop, self.o_shop, 7, c.mantingut),
-                                         (self.l_enc, self.o_enc, 7, not c.mantingut),
-                                         (self.l_vert, self.o_vert, 8, c.mantingut)):
-            if veure:
-                etiqueta.grid(row=r, column=0, sticky="w", padx=(0, 16), pady=2)
-                camp.grid(row=r, column=1, sticky="e", pady=2)
-            else:
-                etiqueta.grid_remove()
-                camp.grid_remove()
         mateix = c.on == "tot" and c.vk == (c.vk_clic if c.boto == "tecla" else CLIC_VK[c.boto])
         k = nom_tecla(c.vk)
         if c.error:
@@ -1216,7 +1432,18 @@ class Pestanya:
         if c.msg_accio:
             text += "\n" + c.msg_accio
         self.avis.config(text=text)
-        self.f.after(100, self.pinta)
+        urgent = c.error or (("⚠ " + c.msg_gana) if (c.msg_gana and c.msg_gana == c.gana.avis and pesca.MENJAR)
+                             else (c.msg_accio if c.msg_accio in (t("shop_fallat"), t("enc_fallat")) else ""))
+        mostrar = urgent if self.compacte else ""
+        if mostrar != self._ultim_avis_c:
+            self._ultim_avis_c = mostrar
+            if mostrar:
+                self.avis_compacte.config(text="⚠ " + mostrar if not mostrar.startswith("⚠") else mostrar)
+                self.avis_compacte.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+            else:
+                self.avis_compacte.grid_remove()
+        if reprogramar:
+            self.f.after(100, self.pinta)
 
 
 def prova():

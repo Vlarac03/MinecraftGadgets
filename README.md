@@ -4,7 +4,7 @@
 
 <h1 align="center">Minecraft Gadgets</h1>
 
-<p align="center">Small tools for Minecraft Java on Windows: an AFK fishing helper with an earnings dashboard, and an autoclicker.<br>Both live in one window with tabs, in English, Catalan or Spanish.</p>
+<p align="center">Small tools for Minecraft Java on Windows: an AFK fishing helper with an earnings dashboard, and an autoclicker.<br>Both live in one resizable window with tabs and a compact stats-only mode, in English, Catalan or Spanish.</p>
 
 <p align="center"><img src="docs/tauler.png" width="260" alt="Fishing tab"> <img src="docs/clicker.png" width="260" alt="Clicker tab"> <img src="docs/ajustos.png" width="260" alt="Settings"></p>
 
@@ -31,8 +31,13 @@
 - **How to click:** repeated clicks, or *held* (keeps the button or key pressed the whole time, for mining, and releases it when stopped).
 - **Move the camera (anti-AFK):** optionally makes a small camera circle every 30–60 s (same range as the fishing tab), only while the game window is in front.
 - **Stop when the tool is about to break:** optionally watches the durability bar of the tool in your hand (or of a fixed hotbar slot; set the game's GUI scale) and stops the Clicker when the bar turns red (about 10 % left or less). It also stops, and says what to fix, if it cannot see the tool (game minimised, a menu open, HUD hidden or wrong GUI scale).
-- **Auto sell (`/shop`):** toggled directly on the Clicker tab in *held* (mining) mode. At random intervals (configurable in **⚙ Settings › Clicker**, decimals supported, default `1.5`–`2` min; timer kept across stop/start cycles), pauses mining, sells *Recursos* and *Tierra y piedra* via `/shop`, closes the menu, and resumes mining. Waits for each menu screen to actually change and adds small random pauses between clicks.
+- **Auto sell (`/shop`):** toggled directly on the Clicker tab in *held* (mining) mode. At random intervals (configurable in **⚙ Settings › Clicker**, decimals supported, default `1.5`–`2` min; timer kept across stop/start cycles), pauses mining, sells *Recursos* and *Tierra y piedra* via `/shop`, closes the menu, and resumes mining. Waits for each menu screen to actually change, verifies the menu cursor is visible before clicking the sell funnel, and adds small random pauses between clicks.
+- **Vertical sweep and slow pass:** toggled on the Clicker tab in *held* (mining) mode (range, speed and interval configurable in **⚙ Settings › Clicker**). Sweeps the camera smoothly up and down while mining with Minecraft in front, pauses in other windows, returns to center on stop, and performs a slow vertical pass at the configured interval and after each `/shop` sale to break non-instamine blocks.
+- **Standalone `/shop` macro:** a **Sell now (`/shop`)** button on the Clicker tab with a configurable global hotkey (defaults to numpad `/`), runnable even while not mining and cancellable by pressing the hotkey again.
+- **Mining earnings dashboard (`/shop`):** in *held* mode, reads `/shop` sales from `latest.log` (grouping consecutive lines from the same sale) and displays money per hour, per sale, last sale, total sold and elapsed time, with pause and reset buttons.
 - **Auto buy XP books (`/encantamientos`):** toggled directly on the Clicker tab in *clicks* mode. Reads the XP level above the hotbar and, when reaching the chosen level (**30**, **60** or **90**), opens `/encantamientos`, selects the chosen book type (*Pico, Espada, Pala, Hacha, Arco, Azada, Caña, Armadura*), buys and confirms it, verifies XP dropped, and resumes clicking.
+- **Quick presets (`Mine` / `Attack`):** one-click profile buttons on the Clicker tab switch between the mining setup (*held* + `/shop` + vertical sweep) and the combat setup (*clicks* + XP books).
+- **Compact mode and resizable window:** the `▲`/`▼` button in the top bar collapses the Fishing and Clicker tabs down to a clean stats card with a live active/stopped indicator on Fishing, active-protection icons (`🛡` tool, `🍖` food, `👁` alerts), a countdown to the next sale (`/pesca sellall` or `/shop`), and a compact alert line that appears only when an error or warning occurs. The window can be dragged from very small to half-screen and scales fonts, padding and text wrapping automatically (remembering separate sizes per tab and mode, and saving the compact state between sessions).
 - All Clicker options are remembered between sessions.
 
 ## Log
@@ -45,7 +50,7 @@ In **⚙ Settings › General**, **Check for updates** looks for a newer release
 
 ## Requirements
 
-- Windows 10 or 11 and Minecraft Java Edition (tested on 26.3, CurseForge and the official launcher).
+- Windows 10 or 11 and Minecraft Java Edition (tested on 26.3; supports CurseForge, Prism Launcher and the official launcher logs).
 - In game: press **F3 + P** so the game does not pause when it loses focus. The window can be covered but not minimised.
 - Aim so the bobber lands close and in the middle of the water. It works best in daylight.
 - To run from source: Python 3.13 and `pip install -r requirements.txt`.

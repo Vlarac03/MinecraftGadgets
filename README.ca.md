@@ -4,7 +4,7 @@
 
 <h1 align="center">Minecraft Gadgets</h1>
 
-<p align="center">Eines petites per a Minecraft Java a Windows: un ajudant de pesca AFK amb tauler de guanys i un autoclicker.<br>Tot en una sola finestra amb pestanyes, en català, castellà o anglès.</p>
+<p align="center">Eines petites per a Minecraft Java a Windows: un ajudant de pesca AFK amb tauler de guanys i un autoclicker.<br>Tot en una sola finestra redimensionable amb pestanyes i mode compacte, en català, castellà o anglès.</p>
 
 <p align="center"><img src="docs/tauler.png" width="260" alt="Pestanya Pesca"> <img src="docs/clicker.png" width="260" alt="Pestanya Clicker"> <img src="docs/ajustos.png" width="260" alt="Ajustos"></p>
 
@@ -31,8 +31,13 @@
 - **Com clica:** clics repetits, o *mantingut* (deixa el botó o la tecla premuts tota l'estona, per minar, i els deixa anar en aturar).
 - **Moure la càmera (anti-AFK):** opcionalment fa un petit cercle de càmera cada 30-60 s (el mateix rang que la pestanya de pesca), només amb la finestra del joc al davant.
 - **Parar quan l'eina és a punt de trencar-se:** opcionalment vigila la barra de durabilitat de l'eina que tens a la mà (o d'una casella fixa; cal indicar l'escala de la interfície del joc) i atura el Clicker quan la barra és vermella (queda un 10 % o menys). També s'atura, i diu què cal arreglar, si no pot veure l'eina (joc minimitzat, un menú obert, HUD amagada o escala mal posada).
-- **Venda automàtica (`/shop`):** activable directament a la pestanya Clicker en mode *mantingut* (minar). A intervals aleatoris (configurables a **⚙ Ajustos › Clicker**, amb decimals, per defecte `1.5`–`2` min; el temporitzador es conserva en parar i tornar a engegar), pausa el picat, ven *Recursos* i *Tierra y piedra* a `/shop`, tanca el menú i torna a minar. Espera que cada pantalla canviï de veritat i afegeix petites pauses aleatòries entre clics.
+- **Venda automàtica (`/shop`):** activable directament a la pestanya Clicker en mode *mantingut* (minar). A intervals aleatoris (configurables a **⚙ Ajustos › Clicker**, amb decimals, per defecte `1.5`–`2` min; el temporitzador es conserva en parar i tornar a engegar), pausa el picat, ven *Recursos* i *Tierra y piedra* a `/shop`, tanca el menú i torna a minar. Espera que cada pantalla canviï de veritat, comprova que el cursor del menú sigui visible abans de clicar l'embut i afegeix petites pauses aleatòries entre clics.
+- **Moviment vertical i ronda lenta:** activable a la pestanya Clicker en mode *mantingut* (recorregut, velocitat i interval configurables a **⚙ Ajustos › Clicker**). Oscil·la la càmera amunt i avall mentre mina amb Minecraft al davant, es pausa en altres finestres, torna al centre en aturar i fa una passada lenta a l'interval configurat i després de cada `/shop` per trencar blocs que no s'instaminen.
+- **Macro `/shop` independent:** botó **Vendre ara (`/shop`)** a la pestanya Clicker amb tecla global configurable (per defecte `/` del teclat numèric), que funciona encara que no s'estigui minant i es pot cancel·lar tornant-la a prémer.
+- **Tauler de guanys de mineria (`/shop`):** en mode *mantingut*, llegeix les vendes de `/shop` a `latest.log` (agrupant les línies seguides d'una mateixa venda) i mostra diners per hora, per venda, última venda, total venut i temps, amb botons de pausa i reinici.
 - **Compra automàtica de llibres XP (`/encantamientos`):** activable directament a la pestanya Clicker en mode *clics*. Llegeix el nivell d'experiència sobre la barra i, en arribar al nivell triat (**30**, **60** o **90**), obre `/encantamientos`, tria el tipus de llibre (*Pico, Espada, Pala, Hacha, Arco, Azada, Caña, Armadura*), compra i confirma, comprova que l'XP ha baixat i torna a clicar.
+- **Perfils ràpids (`Minar` / `Pegar`):** botons d'un sol clic a la pestanya Clicker per canviar entre la configuració de minar (*mantingut* + `/shop` + moviment vertical) i la d'atacar (*clics* + llibres XP).
+- **Mode compacte i finestra redimensionable:** el botó `▲`/`▼` de la barra superior plega les pestanyes Pesca i Clicker a una targeta amb només les estadístiques, indicador d'estat actiu/aturat a Pesca, icones de proteccions actives (`🛡` eina, `🍖` menjar, `👁` avisos), compte enrere per a la propera venda (`/pesca sellall` o `/shop`) i una línia d'avís que només apareix si hi ha algun error o alerta. La finestra es pot redimensionar des de molt petita fins a mitja pantalla i adapta automàticament fonts, marges i salts de línia (recorda la mida per pestanya i mode, i desa l'estat compacte entre sessions).
 - Totes les opcions del Clicker es recorden entre sessions.
 
 ## Registre
@@ -45,7 +50,7 @@ A **⚙ Ajustos › General**, **Cerca actualitzacions** busca una release més 
 
 ## Requisits
 
-- Windows 10 o 11 i Minecraft Java Edition (provat amb la 26.3, CurseForge i el launcher oficial).
+- Windows 10 o 11 i Minecraft Java Edition (provat amb la 26.3; compatible amb els registres de CurseForge, Prism Launcher i el launcher oficial).
 - Al joc: prem **F3 + P** perquè no es posi en pausa en perdre el focus. La finestra es pot tapar però no minimitzar.
 - Apunta perquè el suro caigui a prop i al mig de l'aigua. Va millor de dia.
 - Per executar-lo des del codi: Python 3.13 i `pip install -r requirements.txt`.

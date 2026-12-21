@@ -152,16 +152,6 @@ def enviar_ordre(hwnd, ordre, parar=None):
     return True
 
 
-def _amb_dpi(fn):
-    user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
-    user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
-    abans = user32.SetThreadDpiAwarenessContext(-4)
-    try:
-        return fn()
-    finally:
-        user32.SetThreadDpiAwarenessContext(abans)
-
-
 def _mida_client(hwnd):
     def llegeix():
         r = wintypes.RECT()
@@ -170,7 +160,7 @@ def _mida_client(hwnd):
         user32.ClientToScreen(hwnd, ctypes.byref(pt))
         return pt.x, pt.y, r.right, r.bottom
 
-    return _amb_dpi(llegeix)
+    return pesca.amb_dpi(llegeix)
 
 
 def moure_gui(hwnd, dx, dy, escala):
@@ -179,7 +169,7 @@ def moure_gui(hwnd, dx, dy, escala):
     e = escala or pesca.ESCALA
     sx = ox + w // 2 + round(dx * e)
     sy = oy + h // 2 + round(dy * e)
-    _amb_dpi(lambda: user32.SetCursorPos(sx, sy))
+    pesca.amb_dpi(lambda: user32.SetCursorPos(sx, sy))
 
 
 def clicar_ara():
