@@ -449,8 +449,7 @@ class Clicker:
             self.error = pesca.jugador()
         elif pesca.MOGUT or any(pesca.AVISOS["mogut"].values()):
             if self.mantingut and self.vertical_actiu and self._vert_actiu_ara:
-                if self.vigia.mogut_vertical(img, hwnd):
-                    self._dispara_mogut(hwnd)
+                self.vigia.reinicia()
             elif self.vigia.mogut(img, hwnd):
                 self._dispara_mogut(hwnd)
 
@@ -883,8 +882,7 @@ class Clicker:
                         self.error = msg
                         pesca.avis("eina", msg)
             if self.clicant and ara >= prox_joc:
-                # Petit marge aleatori en vertical per no sincronitzar-se amb 2 cicles/s
-                prox_joc = ara + (random.uniform(0.42, 0.58) if (self.mantingut and self.vertical_actiu) else 0.5)
+                prox_joc = ara + 0.5
                 self.mira_joc()
                 self.mira_mogut()
             if self.clicant and pesca.ACTIU["CAMERA"] and time.time() >= self.prox_camera:

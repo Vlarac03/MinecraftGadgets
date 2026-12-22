@@ -203,12 +203,10 @@ class Vigia:
     def __init__(self):
         self.fotos = []
         self.ultim = 0           # canvi respecte a fa 2 s de l'última foto mirada
-        self._ratxa_vert = 0
 
     def reinicia(self):
         """Després d'un cercle de càmera, un pas o un menú: la vista d'abans ja no val."""
         self.fotos = []
-        self._ratxa_vert = 0
 
     def foto(self, hwnd):
         """Miniatura de la finestra ara, o None si no es pot mirar (minimitzada o menú obert)."""
@@ -247,28 +245,6 @@ class Vigia:
             return False
         llarg, curt = self.canviat(img)
         return llarg > LLINDAR_MOGUT and curt < 0.1
-
-    def mogut_vertical(self, img, hwnd):
-        """Com mogut(), però adaptat al moviment vertical: guarda fins a 12 s de fotos (~20 angles del recorregut)
-        i exigeix 4 mirades seguides diferents de totes les de fa >= 2 s (sense contaminar la referència)."""
-        if user32.GetForegroundWindow() == hwnd and cursor_visible():
-            self.reinicia()
-            self.ultim = 0
-            return False
-        ara, m = time.time(), miniatura(img)
-        vell = [f for f in self.fotos if ara - f[0] >= 2.0]
-        if len(vell) >= 8:
-            self.ultim = min(canvi(f[1], m) for f in vell)
-            if self.ultim > LLINDAR_MOGUT:
-                self._ratxa_vert += 1
-                return self._ratxa_vert >= 4
-            self._ratxa_vert = 0
-        else:
-            self.ultim = 0
-            self._ratxa_vert = 0
-        if not self.fotos or ara - self.fotos[-1][0] >= 0.2:
-            self.fotos = [f for f in self.fotos if ara - f[0] < 12.0] + [(ara, m)]
-        return False
 
 
 def treu_eina(hwnd, casella):
