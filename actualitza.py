@@ -12,7 +12,7 @@ import urllib.request
 
 from textos import t
 
-VERSION = "3.0.2"   # a pujar a cada release (ha de coincidir amb l'etiqueta de GitHub, sense la «v»)
+VERSION = "3.0.3"   # a pujar a cada release (ha de coincidir amb l'etiqueta de GitHub, sense la «v»)
 REPO = "Vlarac03/MinecraftGadgets"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 EXE = "MinecraftGadgets.exe"

@@ -415,7 +415,7 @@ class Clicker:
             if esdev:
                 self._atura_servidor(hwnd, esdev)
                 return True
-        if pesca.MOGUT or any(pesca.AVISOS["mogut"].values()):
+        if (pesca.MOGUT or any(pesca.AVISOS["mogut"].values())) and not (self.mantingut and self.vertical_actiu):
             if self.vigia.mogut_entre(abans, hwnd):
                 self._dispara_mogut(hwnd)
                 return True
