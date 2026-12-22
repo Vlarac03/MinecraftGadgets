@@ -373,10 +373,22 @@ class Clicker:
             self.premut = self.prem(True, via)
             self.reprem = ara + 0.5
 
+    def _neteja_vertical(self):
+        """Reinicia l'estat vertical sense moure la càmera (en aturar per reinici o teletransport)."""
+        with self._vert_lock:
+            self._vert_y = 0
+            self._vert_fase = 0.0
+            self._vert_t = 0.0
+            self._vert_actiu_ara = False
+            self._vert_pausa_motiu = ""
+            self._en_lenta = False
+
     def _atura_servidor(self, hwnd, esdev):
         log.info("Canvi de servidor o desconnexió (%s)", esdev)
         self.error = t("servidor_canviat")
         self.atura("canvi de servidor o desconnexió")
+        # Evita recentrar la càmera amb mouse_event quan ja som al lobby
+        self._neteja_vertical()
         self.deixa()
         pesca.avis("mogut" if any(pesca.AVISOS["mogut"].values()) else "parat", self.error)
         if pesca.MOGUT and hwnd and not user32.IsIconic(hwnd):
@@ -387,6 +399,7 @@ class Clicker:
             self.error = t("mogut", n=pesca.MOGUT) if pesca.MOGUT else t("mogut_sense_casella")
             pesca.avis("mogut", self.error)
             self.atura("m'han mogut")
+            self._neteja_vertical()
             self.deixa()         # abans de canviar de casella, que no quedi el botó premut
             if pesca.MOGUT:
                 pesca.treu_eina(hwnd, pesca.MOGUT)
@@ -402,7 +415,7 @@ class Clicker:
             if esdev:
                 self._atura_servidor(hwnd, esdev)
                 return True
-        if (pesca.MOGUT or any(pesca.AVISOS["mogut"].values())) and not (self.mantingut and self.vertical_actiu):
+        if pesca.MOGUT or any(pesca.AVISOS["mogut"].values()):
             if self.vigia.mogut_entre(abans, hwnd):
                 self._dispara_mogut(hwnd)
                 return True
@@ -436,7 +449,8 @@ class Clicker:
             self.error = pesca.jugador()
         elif pesca.MOGUT or any(pesca.AVISOS["mogut"].values()):
             if self.mantingut and self.vertical_actiu and self._vert_actiu_ara:
-                self.vigia.reinicia()
+                if self.vigia.mogut_vertical(img, hwnd):
+                    self._dispara_mogut(hwnd)
             elif self.vigia.mogut(img, hwnd):
                 self._dispara_mogut(hwnd)
 
@@ -642,6 +656,8 @@ class Clicker:
 
     def _pas_vertical(self, ara):
         """Oscil·la la càmera amunt i avall a velocitat constant (ona triangular) amb el joc al davant."""
+        esdev = ""
+        hwnd = None
         with self._vert_lock:
             if not (self.clicant and self.mantingut and self.vertical_actiu and not self._en_accio):
                 self._vert_t = 0.0
@@ -658,36 +674,44 @@ class Clicker:
                     self._vert_pausa_motiu = motiu
                     log.info("Vertical pausat: %s", motiu)
                 return
-            self._vert_actiu_ara = True
             if self._vert_pausa_motiu:
-                log.info("Vertical reprès")
-                self._vert_pausa_motiu = ""
-            if self._vert_t == 0.0:
+                esdev = self.vigia_log.canvi_servidor() if self.vigia_log else ""
+                if esdev:
+                    self._vert_t = 0.0
+                    self._vert_actiu_ara = False
+                else:
+                    log.info("Vertical reprès")
+                    self._vert_pausa_motiu = ""
+            if not esdev:
+                self._vert_actiu_ara = True
+                if self._vert_t == 0.0:
+                    self._vert_t = ara
+                    return
+                dt = ara - self._vert_t
+                if dt < 0.004:
+                    return
                 self._vert_t = ara
-                return
-            dt = ara - self._vert_t
-            if dt < 0.004:
-                return
-            self._vert_t = ara
-            if not self._en_lenta and self.vertical_lenta_cada > 0 and self._prox_lenta == 0.0:
-                self._prox_lenta = ara + self.vertical_lenta_cada
-            vel = (1.0 / self.vertical_lenta_dur) if self._en_lenta else self.vertical_vel
-            nova_fase = self._vert_fase + vel * dt
-            if nova_fase >= 1.0:
-                nova_fase %= 1.0
-                if self._en_lenta:
-                    self._en_lenta = False
-                    self._prox_lenta = (ara + self.vertical_lenta_cada
-                                        if self.vertical_lenta_cada > 0 else 0.0)
-                elif self.vertical_lenta_cada > 0 and self._prox_lenta and ara >= self._prox_lenta:
-                    self._en_lenta = True
-            self._vert_fase = nova_fase
-            amp_px = (self.vertical_graus / 2.0) * self._px_grau
-            objectiu = round(amp_px * _ona_triangular(self._vert_fase))
-            dy = objectiu - self._vert_y
-            if dy:
-                user32.mouse_event(0x0001, 0, dy, 0, 0)
-                self._vert_y = objectiu
+                if not self._en_lenta and self.vertical_lenta_cada > 0 and self._prox_lenta == 0.0:
+                    self._prox_lenta = ara + self.vertical_lenta_cada
+                vel = (1.0 / self.vertical_lenta_dur) if self._en_lenta else self.vertical_vel
+                nova_fase = self._vert_fase + vel * dt
+                if nova_fase >= 1.0:
+                    nova_fase %= 1.0
+                    if self._en_lenta:
+                        self._en_lenta = False
+                        self._prox_lenta = (ara + self.vertical_lenta_cada
+                                            if self.vertical_lenta_cada > 0 else 0.0)
+                    elif self.vertical_lenta_cada > 0 and self._prox_lenta and ara >= self._prox_lenta:
+                        self._en_lenta = True
+                self._vert_fase = nova_fase
+                amp_px = (self.vertical_graus / 2.0) * self._px_grau
+                objectiu = round(amp_px * _ona_triangular(self._vert_fase))
+                dy = objectiu - self._vert_y
+                if dy:
+                    user32.mouse_event(0x0001, 0, dy, 0, 0)
+                    self._vert_y = objectiu
+        if esdev:
+            self._atura_servidor(hwnd, esdev)
 
     def _centra_vertical(self, hwnd=None):
         """Torna la càmera vertical al punt d'inici si el joc és al davant."""
@@ -720,12 +744,22 @@ class Clicker:
         self.mante(time.perf_counter())
         amp_px = (self.vertical_graus / 2.0) * self._px_grau
         y_actual = 0
+        esdev_servidor = False
         t0 = time.perf_counter()
+        ultim_log = t0
         try:
             while self.clicant:
                 if user32.GetForegroundWindow() != hwnd or pesca.cursor_visible():
                     break
-                f = (time.perf_counter() - t0) / durada
+                ara = time.perf_counter()
+                if self.vigia_log and ara - ultim_log >= 0.25:
+                    ultim_log = ara
+                    esdev = self.vigia_log.canvi_servidor()
+                    if esdev:
+                        esdev_servidor = True
+                        self._atura_servidor(hwnd, esdev)
+                        break
+                f = (ara - t0) / durada
                 if f >= 1.0:
                     break
                 objectiu = round(amp_px * _ona_triangular(f))
@@ -735,7 +769,7 @@ class Clicker:
                     y_actual = objectiu
                 time.sleep(0.005)
         finally:
-            if y_actual and user32.GetForegroundWindow() == hwnd and not pesca.cursor_visible():
+            if not esdev_servidor and y_actual and user32.GetForegroundWindow() == hwnd and not pesca.cursor_visible():
                 user32.mouse_event(0x0001, 0, -y_actual, 0, 0)
 
     def fil_vertical(self):
@@ -800,7 +834,7 @@ class Clicker:
         ctypes.windll.winmm.timeBeginPeriod(1)  # sleep() precís de 1 ms (si no, uns 15 ms)
         abans_clicant = False
         proper = 0.0
-        mirat_joc = 0.0
+        prox_joc = 0.0
         mirat = 0.0
         while True:
             if self.premut and not (self.clicant and self.mantingut):
@@ -818,7 +852,7 @@ class Clicker:
                     self._macro_actiu = False
                     self._en_accio = False
                 proper = time.perf_counter()
-                mirat_joc = 0
+                prox_joc = 0.0
             if self.clicant and not abans_clicant:
                 proper = time.perf_counter()
             abans_clicant = self.clicant
@@ -848,8 +882,9 @@ class Clicker:
                         self.eina_avisada = msg
                         self.error = msg
                         pesca.avis("eina", msg)
-            if self.clicant and ara - mirat_joc >= 0.5:
-                mirat_joc = ara
+            if self.clicant and ara >= prox_joc:
+                # Petit marge aleatori en vertical per no sincronitzar-se amb 2 cicles/s
+                prox_joc = ara + (random.uniform(0.42, 0.58) if (self.mantingut and self.vertical_actiu) else 0.5)
                 self.mira_joc()
                 self.mira_mogut()
             if self.clicant and pesca.ACTIU["CAMERA"] and time.time() >= self.prox_camera:
@@ -866,7 +901,7 @@ class Clicker:
                     else:
                         self.prox_camera = time.time() + 5   # estàs fent servir l'ordinador: d'aquí a 5 s
                     self.vigia.reinicia()                    # la vista ha girat i ha tornat: la d'abans no val
-                    mirat_joc = 0                            # el joc ha canviat de davant/darrere: que la pulsació es posi al dia
+                    prox_joc = 0.0                           # el joc ha canviat de davant/darrere: que la pulsació es posi al dia
             if self.clicant and self.gana.toca():
                 self._en_accio = True
                 try:
@@ -874,7 +909,7 @@ class Clicker:
                 finally:
                     self._en_accio = False
                 proper = time.perf_counter()
-                mirat_joc = 0            # el joc ha passat al davant i al darrere: que la pulsació es posi al dia
+                prox_joc = 0.0           # el joc ha passat al davant i al darrere: que la pulsació es posi al dia
             if self.clicant and self.mantingut and self.shop_actiu and time.time() >= self.prox_shop:
                 self._en_accio = True
                 try:
@@ -882,7 +917,7 @@ class Clicker:
                 finally:
                     self._en_accio = False
                 proper = time.perf_counter()
-                mirat_joc = 0
+                prox_joc = 0.0
             if self.clicant and not self.mantingut and self.enc_actiu and time.time() >= self.prox_xp:
                 self._en_accio = True
                 try:
@@ -891,7 +926,7 @@ class Clicker:
                     self._en_accio = False
                 if fet:
                     proper = time.perf_counter()
-                    mirat_joc = 0
+                    prox_joc = 0.0
             if self.clicant and self.mantingut:
                 if not self.premut or ara >= self.reprem:
                     self.mante(ara)

@@ -203,10 +203,12 @@ class Vigia:
     def __init__(self):
         self.fotos = []
         self.ultim = 0           # canvi respecte a fa 2 s de l'última foto mirada
+        self._ratxa_vert = 0
 
     def reinicia(self):
         """Després d'un cercle de càmera, un pas o un menú: la vista d'abans ja no val."""
         self.fotos = []
+        self._ratxa_vert = 0
 
     def foto(self, hwnd):
         """Miniatura de la finestra ara, o None si no es pot mirar (minimitzada o menú obert)."""
@@ -245,6 +247,28 @@ class Vigia:
             return False
         llarg, curt = self.canviat(img)
         return llarg > LLINDAR_MOGUT and curt < 0.1
+
+    def mogut_vertical(self, img, hwnd):
+        """Com mogut(), però adaptat al moviment vertical: guarda fins a 12 s de fotos (~20 angles del recorregut)
+        i exigeix 4 mirades seguides diferents de totes les de fa >= 2 s (sense contaminar la referència)."""
+        if user32.GetForegroundWindow() == hwnd and cursor_visible():
+            self.reinicia()
+            self.ultim = 0
+            return False
+        ara, m = time.time(), miniatura(img)
+        vell = [f for f in self.fotos if ara - f[0] >= 2.0]
+        if len(vell) >= 8:
+            self.ultim = min(canvi(f[1], m) for f in vell)
+            if self.ultim > LLINDAR_MOGUT:
+                self._ratxa_vert += 1
+                return self._ratxa_vert >= 4
+            self._ratxa_vert = 0
+        else:
+            self.ultim = 0
+            self._ratxa_vert = 0
+        if not self.fotos or ara - self.fotos[-1][0] >= 0.2:
+            self.fotos = [f for f in self.fotos if ara - f[0] < 12.0] + [(ara, m)]
+        return False
 
 
 def treu_eina(hwnd, casella):
@@ -600,6 +624,14 @@ PATRONS_SERVIDOR = (
     "Connecting to ",
     "Disconnecting",
     "Lost connection",
+    "Stopping worker threads",
+)
+
+# Missatges de sistema del proxy/servidor (comprovats només a l'inici del missatge per evitar xat de jugadors)
+PATRONS_XAT_SERVIDOR = (
+    "You were kicked from ",
+    "(!) El mundo donde estabas está siendo reiniciado",
+    "(!) ¡El servidor será reiniciado en 5 segundos!",
 )
 
 
@@ -607,7 +639,10 @@ class VigiaLog:
     """Detecta reinicis, canvis de servidor o desconnexions mirant les línies noves del latest.log."""
 
     def __init__(self, cami=None):
+        self._lock = threading.Lock()
         self.cami = cami if cami is not None else buscar_registre()
+        if not self.cami:
+            log.warning("VigiaLog: no trobo latest.log")
         try:
             self.pos = os.path.getsize(self.cami) if self.cami else 0
         except OSError:
@@ -617,20 +652,25 @@ class VigiaLog:
         """Retorna la línia que indica un reinici/canvi/desconnexió, o '' si no n'hi ha cap."""
         if not self.cami:
             return ""
-        try:
-            mida = os.path.getsize(self.cami)
-            if mida < self.pos:
-                self.pos = 0
-            if mida == self.pos:
+        with self._lock:
+            try:
+                mida = os.path.getsize(self.cami)
+                if mida < self.pos:
+                    self.pos = 0
+                if mida == self.pos:
+                    return ""
+                with open(self.cami, "rb") as f:
+                    f.seek(self.pos)
+                    dades = f.read().decode("utf-8", errors="replace")
+                    self.pos = f.tell()
+            except OSError:
                 return ""
-            with open(self.cami, "rb") as f:
-                f.seek(self.pos)
-                dades = f.read().decode("utf-8", errors="replace")
-                self.pos = f.tell()
-        except OSError:
-            return ""
         for linia in dades.splitlines():
             if "[CHAT]" in linia:
+                if "[CHAT] " in linia:
+                    msg = linia.split("[CHAT] ", 1)[1].lstrip()
+                    if any(msg.startswith(p) for p in PATRONS_XAT_SERVIDOR):
+                        return linia.strip()
                 continue
             if any(p in linia for p in PATRONS_SERVIDOR):
                 return linia.strip()
